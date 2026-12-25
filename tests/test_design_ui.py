@@ -7,8 +7,8 @@ from tests.test_marks_card import MarksUiBase
 
 class IconsAndArtTests(MarksUiBase):
     def test_subjects_have_drawn_icons_not_emoji(self):
-        page = self.open(tab="plan")
-        icons = page.eval_on_selector_all(".lesson .ic", "e => e.map(x => [x.querySelector('svg.si') !== null, x.textContent.trim()])")
+        page = self.open(tab="hw")
+        icons = page.eval_on_selector_all(".lesson2 .lic", "e => e.map(x => [x.querySelector('svg.si') !== null, x.textContent.trim()])")
         self.assertTrue(icons)
         for has_svg, text in icons:
             self.assertTrue(has_svg)
@@ -73,8 +73,9 @@ class PlacementTests(MarksUiBase):
         self.assertIn('class="card setup"><svg class="hero-art"', html)
         self.assertIn("hero-art", page.evaluate("() => settingsView()"))
 
-    def test_schedule_day_picker_has_the_days_picture(self):
-        page = self.open(tab="plan")
+    def test_homework_day_picker_has_the_days_picture(self):
+        page = self.open(tab="hw")
+        page.evaluate('setSetting("hwMode", "pages"); render()')
         self.assertEqual(page.locator(".nav > svg.scene").count(), 1)
         self.assertEqual(page.eval_on_selector(".nav > svg.scene", "e => getComputedStyle(e).pointerEvents"), "none")
         page.click('.nav button[data-nav="1"]')                                             # листание дней работает поверх картинки
@@ -87,7 +88,7 @@ class NothingSticksOutTests(MarksUiBase):
 
     def overflowing(self, page, width):
         return page.evaluate("""(w) => [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-          return r.width > 0 && cs.position !== 'fixed' && !e.closest('svg, .scene, .hero-art, #modal, .rstrip') && r.right > w + 1; }).map((e) => e.tagName + '.' + e.className + ':' + Math.round(e.getBoundingClientRect().right)).slice(0, 5)""", width)
+          return r.width > 0 && cs.position !== 'fixed' && !e.closest('svg, .scene, .hero-art, #modal, .rstrip, .important-days') && r.right > w + 1; }).map((e) => e.tagName + '.' + e.className + ':' + Math.round(e.getBoundingClientRect().right)).slice(0, 5)""", width)
 
     def test_every_tab_fits_every_width(self):
         for w in self.WIDTHS:
@@ -109,7 +110,8 @@ class NothingSticksOutTests(MarksUiBase):
             page = ctx.new_page()
             page.goto(self.url)
             page.wait_for_selector("nav.tabs")
-            page.click("#gear")
+            page.click('nav.tabs button[data-tab="profile"]')
+            page.click("[data-profile-settings]")
             page.wait_for_selector(".settings")
             page.wait_for_timeout(500)
             self.assertEqual(self.overflowing(page, w), [], f"настройки при ширине {w}")
@@ -123,14 +125,23 @@ class NothingSticksOutTests(MarksUiBase):
 
 
 class MotionTests(MarksUiBase):
-    def test_tab_pill_moves_to_the_chosen_tab(self):
+    def test_original_bottom_tabs_and_important_day_navigation(self):
         page = self.open(tab="hw")
-        pos = lambda: page.evaluate("() => document.querySelector('nav.tabs').style.getPropertyValue('--i')")
-        self.assertEqual(pos(), "0")
-        page.click('nav.tabs button[data-tab="plan"]')
-        page.wait_for_function("() => document.querySelector('nav.tabs').style.getPropertyValue('--i') === '2'")
-        page.click('nav.tabs button[data-tab="marks"]')
-        page.wait_for_function("() => document.querySelector('nav.tabs').style.getPropertyValue('--i') === '1'")
+        page.emulate_media(reduced_motion="reduce")
+        nav = page.get_by_role("navigation", name="Разделы")
+        self.assertEqual(nav.get_by_role("button").all_text_contents(),
+                         ["Важное", "Дневник", "Успеваемость", "Профиль"])
+        nav.get_by_role("button", name="Важное").click()
+        self.assertEqual(nav.locator("[aria-current=page]").inner_text(), "Важное")
+        self.assertGreater(page.locator(".important-day").count(), 1)
+        before = page.evaluate("importantDate")
+        page.get_by_role("button", name="Следующий день").click()
+        page.wait_for_function("before => importantDate > before", arg=before)
+        page.get_by_role("button", name="Предыдущий день").click()
+        page.wait_for_function("before => importantDate === before", arg=before)
+        nav.get_by_role("button", name="Профиль").click()
+        self.assertEqual(nav.locator("[aria-current=page]").inner_text(), "Профиль")
+        self.assertTrue(page.get_by_role("heading", name="Профиль").is_visible())
         self.assertEqual(self.errors, [])
 
     def test_page_slides_in_the_direction_of_the_tab_change(self):
@@ -159,26 +170,12 @@ class MotionTests(MarksUiBase):
         page.wait_for_timeout(1100)
         self.assertEqual(page.inner_text(sel), final)                                   # и заканчивает ровно на настоящем значении
 
-    def test_motion_really_plays_frame_by_frame(self):
-        """Не только «класс добавлен», а настоящее движение: значения меняются по кадрам плавно, «таблетка» с лёгким перелётом."""
+    def test_selected_bottom_icon_moves_up(self):
         page = self.open(tab="hw")
-        r = page.evaluate("""async () => {
-          const pill = () => parseFloat(getComputedStyle(document.querySelector('nav.tabs'), '::before').transform.split(',')[4]) || 0;
-          const op = () => parseFloat(getComputedStyle(document.querySelector('#main')).opacity);
-          const x = [], o = [], t0 = performance.now();
-          document.querySelector('nav.tabs button[data-tab="plan"]').click();
-          await new Promise((res) => { const f = () => { x.push(pill()); o.push(op()); const busy = document.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && (a.transitionProperty === 'transform' || ['slideR', 'slideL'].includes(a.animationName))); if (performance.now() - t0 < 3000 && (busy || performance.now() - t0 < 300)) requestAnimationFrame(f); else res(); }; f(); });
-          return { x, o, names: [...new Set(document.getAnimations({ subtree: true }).map((a) => a.animationName || a.transitionProperty))] };
-        }""")
-        x, o = r["x"], r["o"]
-        self.assertTrue(any(5 < v < x[-1] - 5 for v in x))                                    # есть промежуточные положения: это движение, а не прыжок (число кадров зависит от нагрузки на машину)
-        self.assertLess(x[0], 5)                                                              # «таблетка» стартует у первой вкладки
-        self.assertGreaterEqual(max(x), x[-1] - 0.01)                                        # доезжает до места (на быстром компьютере ещё и с лёгким перелётом)
-        self.assertGreater(x[-1], 100)                                                        # и действительно переехала ко второй вкладке
-        self.assertTrue(all(b >= a - 0.5 for a, b in zip(x[:len(x) // 3], x[1:len(x) // 3 + 1])))   # в начале движется только вперёд
-        self.assertLess(min(o), 0.2)                                                          # страница появляется из прозрачности
-        self.assertEqual(o[-1], 1)
-        self.assertIn("slideR", r["names"])
+        icon = page.locator('nav.tabs [data-tab="plan"] .e')
+        self.assertEqual(icon.evaluate("e => getComputedStyle(e).transform"), "none")
+        page.click('nav.tabs button[data-tab="plan"]')
+        page.wait_for_function("getComputedStyle(document.querySelector('nav.tabs .on .e')).transform === 'matrix(1, 0, 0, 1, 0, -4)'")
 
     def test_numbers_count_up_on_the_subject_screen_too(self):
         page = self.open(tab="marks")
@@ -196,19 +193,11 @@ class MotionTests(MarksUiBase):
         self.assertLess(first, final)
         self.assertGreater(final, 0)
 
-    def test_tab_bar_pill_adapts_to_the_number_of_tabs(self):
-        page = self.open(tab="hw")
-        self.assertEqual(page.evaluate("() => document.querySelector('nav.tabs').style.getPropertyValue('--n')"), "3")
-        w3 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('nav.tabs'), '::before').width)")
-        page.evaluate("""() => { const nav = document.querySelector('nav.tabs'); const b = document.createElement('button'); b.textContent = 'Ещё'; nav.append(b); nav.style.setProperty('--n', 4); }""")
-        w4 = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('nav.tabs'), '::before').width)")
-        self.assertLess(w4, w3)                                                              # четвёртая вкладка: «таблетка» уже, как раз по вкладке
-
     def test_no_motion_when_the_person_asked_for_less_of_it(self):
         page = self.browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce").new_page()
         page.goto(self.url)
         page.wait_for_selector("nav.tabs")
-        dur = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('nav.tabs'), '::before').transitionDuration)")
+        dur = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('nav.tabs .e')).transitionDuration)")
         self.assertLess(dur, 0.01)
 
     def test_decor_never_changes_the_page_width(self):

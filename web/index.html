@@ -210,17 +210,41 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .nav .ttl:active { background: var(--card-2); }
   .nav .ttl small { display: block; font-weight: 500; color: var(--muted); font-size: 15px; }
   .nav .ttl .totoday { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--brand); background: var(--brand-soft); padding: 2px 10px; border-radius: 99px; }
-  .lesson { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .lesson:first-child { border-top: 0; padding-top: 2px; }
-  .lesson:last-child { padding-bottom: 2px; }
-  .lesson .n { width: 20px; text-align: center; color: var(--muted); font-weight: 800; }
-  .lesson .t { flex: 1; min-width: 0; }
+  .schedule-lessons { display: grid; gap: 8px; }
+  body:has(.schedule-feed) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  body:has(.schedule-feed) > header { flex: none; }
+  #main:has(.schedule-feed), .grid:has(.schedule-feed), .grid > div:has(.schedule-feed) {
+    display: flex; flex: 1; flex-direction: column; min-height: 0;
+  }
+  #main:has(.schedule-feed) { width: 100%; }
+  #main:has(.schedule-feed) > .ver { margin: 6px 0 0; }
+  .schedule-tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .schedule-tools .seg { flex: 1 1 170px; min-width: 0; margin: 0; }
+  .schedule-tools > button { border: 0; border-radius: 12px; min-height: 44px; padding: 0 12px; background: var(--brand-soft); color: var(--brand); font-size: 15px; font-weight: 700; }
+  .schedule-feed { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+  .schedule-day { padding: 8px 0 18px; }
+  .schedule-date { display: block; margin: 0 12px 8px; font-size: 20px; line-height: 1.25; }
+  .schedule-summary { margin: 0 12px 4px; color: var(--muted); font-size: 15px; }
+  .lesson { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+  .lesson-head { display: flex; align-items: flex-start; gap: 8px; }
+  .lesson .t { flex: 1; min-width: 0; border: 0; padding: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; }
   .lesson .t b { font-size: 18px; }
   .lesson .t span { display: block; color: var(--muted); font-size: 14px; }
   .lesson.off { opacity: .5; } .lesson.off b { text-decoration: line-through; }
-  .lesson.now { background: var(--brand-soft); border-radius: 16px; padding: 10px 10px; margin: 0 -10px; border-top-color: transparent; }
+  .lesson.now { border-color: var(--brand); }
   .now-tag { font-size: 11px; font-weight: 800; background: var(--brand); color: #fff; padding: 2px 8px; border-radius: 99px; margin-left: 8px; vertical-align: 2px; }
-  .lesson .ic { width: 44px; height: 44px; min-width: 44px; font-size: 23px; border-radius: 14px; }
+  .lesson .t .now-tag { display: inline-block; font-size: 11px; color: #fff; }
+  .lesson-marks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 40%; }
+  .lesson .strip { margin-top: 10px; padding: 6px 6px 6px 12px; border-radius: 12px; background: var(--schedule-homework); }
+  .lesson .strip .text { font-size: 15px; color: var(--schedule-homework-ink); }
+  .lesson .strip .check { position: relative; border: 0; background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; border-radius: 8px; width: 26px; height: 26px; min-width: 26px; margin: 9px; color: var(--schedule-homework-accent); font-size: 17px; }
+  .lesson .strip .check::after { content: ""; position: absolute; inset: -9px; }
+  .lesson .strip.done .check { background: var(--schedule-homework-accent); color: var(--card); box-shadow: none; }
+  :root { --schedule-homework: #e5f1ff; --schedule-homework-ink: #465d7c; --schedule-homework-accent: #007aff; }
+  :root[data-theme="dark"] { --schedule-homework: var(--card-2); --schedule-homework-ink: var(--ink); --schedule-homework-accent: var(--brand); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --schedule-homework: var(--card-2); --schedule-homework-ink: var(--ink); --schedule-homework-accent: var(--brand); }
+  }
 
   /* ---- дни во вкладке «Домашка» ---- */
   .day { background: var(--card); border-radius: 22px; padding: 16px 16px 8px; margin: 0 0 14px; box-shadow: var(--shadow); scroll-margin-top: 12px; }
@@ -373,15 +397,57 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .empty .em { font-size: 54px; display: block; margin-bottom: 6px; animation: pop .5s var(--ease); }
 
   /* ---- нижняя панель: плавающая, «стеклянная» ---- */
-  nav.tabs { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 10; display: flex; gap: 4px; justify-content: center;
-    max-width: 520px; margin: 0 auto; padding: 6px; border-radius: 28px; background: var(--glass); box-shadow: var(--shadow-lg), 0 0 0 1px var(--glass-line) inset;
-    -webkit-backdrop-filter: saturate(1.6) blur(20px); backdrop-filter: saturate(1.6) blur(20px); }
-  nav.tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); border-radius: 22px;
-    padding: 6px 4px; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12.5px; font-weight: 700; }
-  nav.tabs button .e { display: inline-flex; line-height: 1; }
-  nav.tabs button svg { width: 26px; height: 26px; }
-  nav.tabs button.on { color: var(--brand); background: var(--brand-soft); }
-  nav.tabs button.on svg { animation: pop .35s var(--ease); }
+  @font-face { font-family: "Дневник Roboto"; src: url("dnevnik-roboto_regular.ttf") format("truetype"); font-display: swap; }
+  :root { --original-surface: #fff; --original-text: #2c2c2c; --original-muted: #666; --original-blue: #007aff; --original-gray: #f2f3f4; }
+  :root[data-theme="dark"] { --original-surface: #232629; --original-text: #f2f2f2; --original-muted: #b6b6b6; --original-blue: #89baf3; --original-gray: #171717; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --original-surface: #232629; --original-text: #f2f2f2; --original-muted: #b6b6b6; --original-blue: #89baf3; --original-gray: #171717; }
+  }
+  nav.tabs { position: fixed; inset: auto 0 0; z-index: 10; display: flex; justify-content: center;
+    padding: 0 0 env(safe-area-inset-bottom); background: var(--original-surface); box-shadow: 0 -1px 3px #0001;
+    font-family: "Дневник Roboto", Roboto, sans-serif; }
+  nav.tabs button { flex: 1; max-width: 168px; min-width: 0; border: 0; background: transparent; color: var(--original-muted);
+    padding: 0 2px; min-height: 56px; display: grid; grid-template-rows: 29px 16px; justify-items: center; align-content: end;
+    font-size: 11px; line-height: 16px; overflow-wrap: anywhere; }
+  nav.tabs button .e { width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--tab-icon) center / contain no-repeat; mask: var(--tab-icon) center / contain no-repeat; }
+  nav.tabs button.on { color: var(--original-blue); font-size: 12px; }
+  nav.tabs button.on .e { transform: translateY(-4px); }
+  nav.tabs button .e { transition: transform .18s ease; }
+  nav.tabs [data-tab="hw"] { --tab-icon: url("dnevnik-ic_feed.png"); }
+  nav.tabs [data-tab="plan"] { --tab-icon: url("dnevnik-ic_daybook.png"); }
+  nav.tabs [data-tab="marks"] { --tab-icon: url("dnevnik-ic_grades.png"); }
+  nav.tabs [data-tab="profile"] { --tab-icon: url("dnevnik-ic_profile.png"); }
+
+  body.important-screen { background: var(--original-surface); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  body.important-screen > header { display: none; }
+  body.important-screen #main { max-width: 720px; padding: 0; color: var(--original-text); font-family: "Дневник Roboto", Roboto, sans-serif; }
+  .important-hero { padding: calc(9px + env(safe-area-inset-top)) 16px 0; background: linear-gradient(125deg,#3567df,#648cf0); color: white; }
+  .important-person { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 46px; max-width: 100%; padding: 4px 12px 4px 4px;
+    border-radius: 26px; background: #fff2; font-size: 16px; overflow-wrap: anywhere; }
+  .important-initial { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #3a6be1; background: white; }
+  .important-rating { display: grid; gap: 6px; width: 100%; margin-top: 6px; padding: 12px; text-align: left; color: white; background: #294db888;
+    border: 0; border-radius: 16px; font-size: 14px; }
+  .important-rating span { display: flex; align-items: baseline; gap: 8px; }
+  .important-rating strong { font-size: 20px; }
+  .important-marks { padding-top: 10px; background: linear-gradient(#527de7 43%,var(--original-surface) 43%); }
+  .important-marks .strip-h { margin: 0 16px 8px; color: white; font-size: 20px; }
+  .important-marks .rstrip { margin: 0; padding: 0 16px 16px; gap: 8px; }
+  .important-marks .rtile2 { flex: 0 0 100px; min-height: 100px; padding: 10px 6px; border-radius: 16px; color: var(--original-text); background: var(--original-surface); border: 1px solid var(--original-gray); box-shadow: 0 2px 6px #0001; }
+  .important-marks .rtile2::after { display: none; }
+  .important-marks .rtile2 .mark { width: 36px; height: 36px; margin-bottom: 5px; font-size: 20px; box-shadow: none; }
+  .important-marks .rtile2 b { font-size: 14px; }
+  .important-marks .rtile2 small { color: var(--original-muted); font-size: 10px; text-transform: none; }
+  .important-schedule { margin-top: 12px; }
+  .important-schedule-head { display: flex; align-items: center; gap: 0; padding: 0 20px; }
+  .important-schedule-head h2 { flex: 1; margin: 0; font-size: 22px; }
+  .important-schedule-head button { border: 0; border-radius: 24px; width: 48px; height: 48px; background: var(--original-gray); color: var(--original-text); font-size: 25px; }
+  .important-schedule-head button:disabled { opacity: .42; }
+  .important-days { position: relative; display: flex; gap: 12px; overflow-x: auto; padding: 12px max(16px,8%) 16px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .important-day { flex: 0 0 100%; padding: 12px; min-width: 0; background: var(--original-gray); border-radius: 20px; scroll-snap-align: center; }
+  .important-day .lesson { border: 0; background: var(--original-surface); }
+  .important-day .rel { color: var(--original-blue); }
+  .important-day .schedule-date { margin-inline: 8px; }
+  .important-empty { padding: 24px 20px; color: var(--original-muted); }
 
   /* ---- экран «Настройки» ---- */
   .settings { max-width: 680px; margin: 0 auto; }
@@ -740,15 +806,6 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .em.art .tw { fill: #ffbf47; transform-box: fill-box; transform-origin: center; animation: twinkle 2.6s ease-in-out infinite; } .em.art .tw.t2 { animation-delay: 1.1s; fill: var(--brand); }
   @keyframes floaty { 50% { transform: translateY(-3px); } } @keyframes twinkle { 0%, 100% { opacity: .35; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
 
-  /* Нижняя панель: плавающая «таблетка» переезжает к выбранной вкладке */
-  nav.tabs { --i: 0; }
-  nav.tabs::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px - (var(--n, 3) - 1) * 4px) / var(--n, 3)); border-radius: 22px; z-index: 0; pointer-events: none;
-    background: linear-gradient(160deg, var(--brand-soft), color-mix(in srgb, var(--brand-soft) 60%, transparent)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent) inset;
-    transform: translateX(calc(var(--i) * (100% + 4px))); transition: transform .5s var(--spring), opacity .25s; }
-  nav.tabs.none::before { opacity: 0; }
-  nav.tabs button { position: relative; z-index: 1; } nav.tabs button.on { background: transparent; }
-  nav.tabs button.on .e { transform: translateY(-1px); } nav.tabs button .e { transition: transform .35s var(--spring); }
-
   /* Движение */
   .day .bar > i, .bar > i { transform-origin: left center; animation: grow .9s var(--ease) both .1s; }
   @keyframes grow { from { transform: scaleX(0); } }
@@ -804,10 +861,11 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
 <div id="screen"></div>
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<nav class="tabs">
-  <button data-tab="hw" class="on"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 12h5"/></svg></span>Домашка</button>
-  <button data-tab="marks"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V12"/><path d="M10 20V7"/><path d="M15 20v-9"/><path d="M20 20V4"/></svg></span>Оценки</button>
-  <button data-tab="plan"><span class="e"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg></span>Расписание</button>
+<nav class="tabs" aria-label="Разделы">
+  <button type="button" data-tab="hw" class="on" aria-current="page"><span class="e" aria-hidden="true"></span>Важное</button>
+  <button type="button" data-tab="plan"><span class="e" aria-hidden="true"></span>Дневник</button>
+  <button type="button" data-tab="marks"><span class="e" aria-hidden="true"></span>Успеваемость</button>
+  <button type="button" data-tab="profile"><span class="e" aria-hidden="true"></span>Профиль</button>
 </nav>
 
 <script>
@@ -931,7 +989,7 @@ const ART_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidde
   <linearGradient id="sg-hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb355"/><stop offset="1" stop-color="#2c7a40"/></linearGradient></defs></svg>`;
 document.body.insertAdjacentHTML("afterbegin", ART_DEFS);
 
-let data = null, tab = "hw", planDate = null, hwDate = null, banner = "", config = {};
+let data = null, tab = "hw", hwDate = null, banner = "", config = {};
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -940,7 +998,7 @@ const store = {
 // ---------- Настройки (хранятся на самом устройстве, у каждого телефона свои) ----------
 const DEFAULTS = { theme: "auto", scale: 1, swipe: true, hwMode: "feed", showPast: false, teachers: true, startTab: "hw" };
 const CHOICES = {
-  theme: ["auto", "light", "dark"], scale: [0.8, 0.9, 1, 1.1, 1.2], hwMode: ["feed", "pages"], startTab: ["hw", "marks", "plan"],
+  theme: ["auto", "light", "dark"], scale: [0.8, 0.9, 1, 1.1, 1.2], hwMode: ["feed", "pages"], startTab: ["hw", "marks", "plan", "homework"],
 };
 function loadSettings() {
   let raw = store.get("settings", {});
@@ -1154,6 +1212,7 @@ let enterAnim = true;                               // карточки появ
 function render() {
   const playIn = enterAnim;                         // вход во вкладку: числа «набегают», картинки появляются
   document.body.classList.toggle("locked", locked);
+  document.body.classList.toggle("important-screen", !locked && !showSettings && !showSetup && tab === "hw" && !!data?.days?.length);
   if (locked) {                                    // сервер просит пароль семьи: ничего из дневника не показываем
     $("#hello").textContent = "Мой дневник"; $("#who").textContent = ""; $("#updated").textContent = ""; $("#modal").innerHTML = "";
     $("#main").innerHTML = lockCard();
@@ -1171,8 +1230,12 @@ function render() {
   } else $("#updated").textContent = "Данных пока нет";
   $("#refresh").style.display = window.__DATA__ ? "none" : "";
   $("#gear").classList.toggle("on", showSettings);
-  document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", !showSettings && b.dataset.tab === tab));
-  { const nav = $("nav.tabs"), idx = Math.max(0, ["hw", "marks", "plan"].indexOf(tab)); nav.style.setProperty("--i", idx); nav.style.setProperty("--n", nav.querySelectorAll("button").length); nav.classList.toggle("none", showSettings); }
+  document.querySelectorAll("nav.tabs button").forEach((b) => {
+    const active = !showSettings && b.dataset.tab === tab;
+    b.classList.toggle("on", active);
+    if (active) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
   $("#modal").innerHTML = confirmModal() || markModal();
   if (markKey && !confirmStep) { const x = document.querySelector("#modal .mm-x"); if (x && !document.activeElement?.closest("#modal")) x.focus(); }
   if (confirmStep) {
@@ -1187,21 +1250,36 @@ function render() {
     return;
   }
   let body;
+  const views = { hw: viewImportant, homework: viewHw, marks: viewMarks, plan: viewPlan, profile: viewProfile };
   const needSetup = !window.__DATA__ && data?.status?.needLogin && !data.days?.length;
   if (needSetup || (showSetup && !window.__DATA__)) {
     body = setupCard();
     if (data?.days?.length) {
-      const [main, aside] = tab === "hw" ? viewHw() : tab === "marks" ? viewMarks() : viewPlan();
+      const [main, aside] = views[tab]();
       body += `<div class="grid ${aside ? "two" : ""}"><div>${main}</div>${aside ? `<div class="aside">${aside}</div>` : ""}</div>`;
     }
+  } else if (tab === "profile") {
+    [body] = viewProfile();
   } else if (!data || !data.days?.length) {
     body = `<div class="empty">${emptyArt("hourglass")}Данные ещё загружаются.<br>Подожди пару минут и нажми «Обновить».</div>`;
   } else {
-    const [main, aside] = tab === "hw" ? viewHw() : tab === "marks" ? viewMarks() : viewPlan();
+    const [main, aside] = views[tab]();
     body = `<div class="grid ${aside ? "two" : ""}"><div class="${enterAnim ? "enter" : ""}">${main}</div>${aside ? `<div class="aside">${aside}</div>` : ""}</div>`;
   }
   enterAnim = false;
+  // При обновлении данные могут добавить дни выше видимой области.
+  const previousFeed = $(".schedule-feed");
+  const scroll = previousFeed?.scrollTop ?? 0;
+  const previousDay = previousFeed && Array.from(previousFeed.children).reverse().find((day) => day.offsetTop <= scroll);
+  const offset = scroll - (previousDay?.offsetTop ?? 0);
   $("#main").innerHTML = (showSetup && !setupWait ? "" : statusBanner()) + body + (data?.version ? `<div class="ver">Мой дневник · версия ${esc(data.version)}</div>` : "");
+  bindImportantDays();
+  const feed = $(".schedule-feed");
+  if (feed) {
+    const day = previousDay && Array.from(feed.children).find((day) => day.dataset.date === previousDay.dataset.date);
+    if (day) feed.scrollTop = day.offsetTop + offset;
+    else scrollScheduleToToday();
+  }
   renderScreen();
   if (playIn) countUp($("#main"));
 }
@@ -1479,13 +1557,13 @@ function settingsView() {
     <div class="set-card"><h2>Размер текста и кнопок</h2><p class="hint">Один размер на всех экранах: домашка, оценки и расписание.</p>
       ${setSeg("scale", [[0.8, "Мини"], [0.9, "Мелко"], [1, "Обычно"], [1.1, "Крупно"], [1.2, "Очень"]])}</div>
     <div class="set-card"><h2>Листание дней</h2>
-      ${setSwitch("swipe", "Листать дни свайпом", "Палец влево и вправо. Стрелки ‹ › работают всегда.")}</div>
-    <div class="set-card"><h2>Домашка</h2><p class="hint">Как показывать задания.</p>
+      ${setSwitch("swipe", "Листать дни свайпом", "В режиме «По одному дню» в Домашке. Стрелки ‹ › работают всегда.")}</div>
+    <div class="set-card"><h2>Домашка</h2><button class="setbtn" type="button" data-open-homework>Открыть домашку</button><p class="hint">Как показывать задания.</p>
       ${setSeg("hwMode", [["feed", "Лентой"], ["pages", "По одному дню"]])}
       ${setSwitch("showPast", "Прошлые дни сразу открыты", "Только для ленты: над сегодняшним днём видны прошлые.")}</div>
     <div class="set-card"><h2>Расписание</h2>
       ${setSwitch("teachers", "Учителя рядом с уроками", "Фамилия и инициалы под названием урока.")}</div>
-    <div class="set-card"><h2>Что открывать при запуске</h2>${setSeg("startTab", [["hw", "Домашка"], ["marks", "Оценки"], ["plan", "Расписание"]])}</div>
+    <div class="set-card"><h2>Что открывать при запуске</h2>${setSeg("startTab", [["hw", "Важное"], ["plan", "Дневник"], ["marks", "Оценки"], ["homework", "Домашка"]])}</div>
     <div class="set-card"><h2>Порядок</h2>
       <button class="setbtn ${askClearDone ? "asked" : ""}" data-clear-done>${askClearDone ? "Точно снять все отметки? Нажмите ещё раз" : "Снять все отметки «сделано»"}</button>
       <button class="setbtn" data-reset-settings>Сбросить настройки</button></div>
@@ -1513,17 +1591,24 @@ function allMarks() {
     out.push({ key: markKeyOf(d.date, li, mi), date: d.date, subject: l.subject, value: String(m.value ?? "").trim(), work: m.work, created: m.created || d.date })));
   return out.sort((a, b) => (b.created > a.created ? 1 : -1));
 }
-function dayScheduleCard(date, title) {
-  const day = data.days.find((d) => d.date === date);
-  if (!day) return "";
-  const now = new Date(), isToday = date === todayIso(), mins = now.getHours() * 60 + now.getMinutes();
-  return `${title ? `<h2>${title}</h2>` : ""}<div class="card">${day.lessons.map((l, li) => {
-    const s = subj(l.subject), on = isToday && !l.canceled && mins >= hhmm(l.start) && mins < hhmm(l.end);
-    return `<div class="lesson ${l.canceled ? "off" : ""} ${on ? "now" : ""}" style="${s.style}"><div class="n">${esc(l.n)}</div>
-      <div class="ic">${s.icon}</div>
-      <div class="t"><b>${esc(l.subject)}${on ? '<span class="now-tag">идёт сейчас</span>' : ""}</b>
-        <span>${esc(l.start)}–${esc(l.end)}${teacherShort(l.subject) ? ` · ${esc(teacherShort(l.subject))}` : ""}${l.canceled ? " · отменён" : ""}</span>${l.theme ? `<span class="theme">${esc(l.theme)}</span>` : ""}</div>
-      ${l.marks.map((m, mi) => tapMark(day.date, li, mi, m, l.subject)).join("")}</div>`;
+function dayScheduleCard(day, today, mins, done) {
+  const { date } = day, isToday = date === today;
+  const homeworkCount = day.lessons.filter(hasHw).length;
+  return `<div class="schedule-lessons"><p class="schedule-summary">${homeworkCount ? `${homeworkCount} ${plural(homeworkCount, ["задание", "задания", "заданий"])}` : "Нет заданий"}</p>${day.lessons.map((l, li) => {
+    const on = isToday && !l.canceled && mins >= hhmm(l.start) && mins < hhmm(l.end);
+    const key = `${date}|${l.subject}|${l.n}`, isDone = !!done[key], teacher = teacherShort(l.subject);
+    const marks = l.marks.map((m, mi) => tapMark(date, li, mi, m, l.subject)).join("");
+    return `<article class="lesson ${l.canceled ? "off" : ""} ${on ? "now" : ""}">
+      <div class="lesson-head">
+        <button type="button" class="t" data-open-lesson="${esc(`${date}|${li}`)}"><b>${esc(l.n)}. ${esc(l.subject)}</b>${on ? '<span class="now-tag">идёт сейчас</span>' : ""}
+          <span>${esc(l.start)}–${esc(l.end)}${teacher ? ` · ${esc(teacher)}` : ""}${l.canceled ? " · отменён" : ""}</span>${l.theme ? `<span class="theme">${esc(l.theme)}</span>` : ""}</button>
+        ${marks ? `<div class="lesson-marks">${marks}</div>` : ""}
+      </div>
+      ${hasHw(l) ? `<div class="strip ${isDone ? "done" : ""}" data-key="${esc(key)}">
+        <div class="stext">${!noHw(l.homework) ? `<div class="text">${esc(l.homework)}</div>` : ""}${fileChips(l)}</div>
+        <button type="button" class="check" aria-label="Домашнее задание выполнено" aria-pressed="${isDone}">${isDone ? "✓" : ""}</button>
+      </div>` : ""}
+    </article>`;
   }).join("")}</div>`;
 }
 
@@ -1572,7 +1657,7 @@ function dayCard(d, done, focusId, paged = false) {
     <div class="lessons2">${lessons}</div></section>`;
 }
 
-// Стрелки и заголовок дня: одинаковые в «Домашке» (по одному дню) и в «Расписании»
+// Стрелки и заголовок дня в «Домашке» по одному дню
 function pagerHtml(dates, date, target) {
   const i = dates.indexOf(date), day = data.days.find((d) => d.date === date), r = rel(date);
   const away = target && target !== date;
@@ -1580,12 +1665,9 @@ function pagerHtml(dates, date, target) {
     <button class="ttl" data-today aria-label="${away ? "Вернуться к сегодняшнему дню" : "Сегодняшний день"}">${r ? `<span class="rel">${r}</span>, ` : ""}${esc(WD[day.weekday] ?? "")}<small>${dayName(day.date)}</small>${away ? `<span class="totoday">↺ к сегодня</span>` : ""}</button>
     <button data-nav="1" ${i === dates.length - 1 ? "disabled" : ""} aria-label="Позже">›</button></div>`;
 }
-const planTarget = (dates) => dates.find((d) => d >= todayIso()) ?? dates[dates.length - 1];
 function goToday() {                                   // нажали на дату: возвращаемся к сегодняшнему (или ближайшему учебному) дню
-  if (tab === "plan") {
-    const dates = data.days.filter((d) => d.lessons.length).map((d) => d.date), t = planTarget(dates);
-    if (t && t !== planDate) { pageAnim = t > planDate ? "from-right" : "from-left"; planDate = t; render(); }
-  } else if (settings.hwMode === "pages") {
+  if (tab === "plan") scrollScheduleToToday(true);
+  else if (settings.hwMode === "pages") {
     const dates = schoolDays().map((d) => d.date), t = focusDate() ?? dates[dates.length - 1];
     if (t && t !== hwDate) { pageAnim = t > hwDate ? "from-right" : "from-left"; hwDate = t; render(); }
   } else document.getElementById("focus-day")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1596,7 +1678,7 @@ function viewHw() {
   const focus = focusDate();
   const all = schoolDays();
   const done = store.get("done", {});
-  if (settings.hwMode === "pages" && all.length) {                   // по одному дню, как в расписании
+  if (settings.hwMode === "pages" && all.length) {
     const dates = all.map((d) => d.date);
     if (!hwDate || !dates.includes(hwDate)) hwDate = focus ?? dates[dates.length - 1];
     const out = pagerHtml(dates, hwDate, focus ?? dates[dates.length - 1]) + `<div class="plan-body ${pageAnim}" id="plan-body">${dayCard(all.find((d) => d.date === hwDate), done, focus, true)}</div>` + swipeHint();
@@ -1610,6 +1692,59 @@ function viewHw() {
   if (showPast) out += past.map((d) => dayCard(d, done, focus)).join("");
   out += upcoming.map((d) => dayCard(d, done, focus)).join("");
   return [recentStrip() + out, ""];
+}
+
+let importantDate;
+function viewImportant() {
+  const person = data.student?.name || config.name || "Дневник";
+  const rating = ratingData();
+  const ratingRows = [[rating?.class, "место в классе"], [rating?.parallel, "место в параллели"]]
+    .filter(([entry]) => entry?.place)
+    .map(([entry, label]) => `<span><strong>${esc(entry.place)}</strong>${label}</span>`).join("");
+  const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
+  const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
+  if (!days.some((day) => day.date === importantDate)) importantDate = days.find((day) => day.date >= today)?.date ?? days[days.length - 1]?.date;
+  const done = store.get("done", {}), recent = recentStrip();
+  const cards = days.map((day) => `<section class="important-day" data-important-date="${esc(day.date)}">
+    <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(dayName(day.date))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
+    ${dayScheduleCard(day, today, mins, done)}</section>`).join("");
+  return [`<section class="important-hero" aria-label="Важное"><div class="important-person"><span class="important-initial" aria-hidden="true">${esc(person.slice(0, 1).toUpperCase())}</span><b>${esc(person)}</b></div>
+    ${ratingRows ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}</button>` : ""}</section>
+    ${recent ? `<section class="important-marks">${recent}</section>` : ""}
+    <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
+      <button type="button" data-important-step="-1" aria-label="Предыдущий день">‹</button>
+      <button type="button" data-important-step="1" aria-label="Следующий день">›</button>` : ""}</div>
+      ${cards ? `<div class="important-days" tabindex="0" role="region" aria-label="Дни расписания">${cards}</div>` : '<p class="important-empty">Расписания пока нет.</p>'}</section>`, ""];
+}
+
+function importantDayPosition(list, day) {
+  return day.offsetLeft - (list.clientWidth - day.offsetWidth) / 2;
+}
+
+function bindImportantDays() {
+  const list = $(".important-days");
+  if (!list) return;
+  const days = [...list.children];
+  const select = (index) => {
+    importantDate = days[index].dataset.importantDate;
+    $('[data-important-step="-1"]').disabled = index === 0;
+    $('[data-important-step="1"]').disabled = index === days.length - 1;
+  };
+  const index = days.findIndex((day) => day.dataset.importantDate === importantDate);
+  list.scrollLeft = importantDayPosition(list, days[index]);
+  select(index);
+  list.addEventListener("scroll", () => {
+    const nearest = days.findIndex((day, i) => i === days.length - 1 ||
+      list.scrollLeft < (importantDayPosition(list, day) + importantDayPosition(list, days[i + 1])) / 2);
+    select(nearest);
+  }, { passive: true });
+}
+
+function viewProfile() {
+  const person = data?.student?.name || config.name || "Мой дневник";
+  return [`<div class="settings"><h1>Профиль</h1><div class="set-card"><h2>${esc(person)}</h2>
+    ${data?.student?.school ? `<p>${esc(data.student.school)}</p>` : ""}
+    <button class="setbtn" type="button" data-profile-settings>Настройки</button></div></div>`, ""];
 }
 
 // ---------- Рейтинг и подробности оценок: данные, которые Дневник.ру сам показывает ученику (роутер их не угадывает и закрытое подпиской не берёт) ----------
@@ -2315,25 +2450,38 @@ function viewPlan() {
   const hasTeachers = Object.values(data.teachers || {}).some((t) => t.length);
   const ptabs = hasTeachers ? seg([["days", "Расписание"], ["teachers", "Учителя"]], planView, "data-pview") : "";
   if (hasTeachers && planView === "teachers") return [ptabs + viewTeachers(), ""];
-  const dates = data.days.filter((d) => d.lessons.length).map((d) => d.date);
-  if (!dates.length) return [ptabs + `<div class="empty">${emptyArt("calendar")}Расписания пока нет.</div>`, ""];
-  if (!planDate || !dates.includes(planDate)) planDate = dates.find((d) => d >= todayIso()) ?? dates[dates.length - 1];
-  const out = ptabs + pagerHtml(dates, planDate, planTarget(dates)) + `<div class="plan-body ${pageAnim}" id="plan-body">${dayScheduleCard(planDate, "")}</div>` + swipeHint();
-  pageAnim = "";
-  return [out, ""];
+  const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
+  if (!days.length) return [ptabs + `<div class="empty">${emptyArt("calendar")}Расписания пока нет.</div>`, ""];
+  const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
+  const focus = days.find((day) => day.date >= today) ?? days[days.length - 1];
+  const done = store.get("done", {});
+  const sections = days.map((day) => {
+    const date = esc(day.date), heading = `schedule-date-${date}`;
+    return `<section class="schedule-day" data-date="${date}" aria-labelledby="${heading}"${day === focus ? ' id="schedule-focus"' : ""}>
+      <h2 class="schedule-date" id="${heading}"><time datetime="${date}">${esc(dayName(day.date))}</time>, ${esc(WD[day.weekday] ?? day.weekday)}${day.date === today ? ' <span class="rel">Сегодня</span>' : ""}</h2>
+      ${dayScheduleCard(day, today, mins, done)}
+    </section>`;
+  }).join("");
+  return [`<div class="schedule-tools">${ptabs}<button type="button" data-today>К сегодня</button></div>
+    <div class="schedule-feed" role="region" aria-label="Расписание по дням" tabindex="0">${sections}</div>`, ""];
 }
 
-// Переключение дня (в «Расписании» и в «Домашке» по одному дню): стрелками или свайпом
+function scrollScheduleToToday(animate = false) {
+  const day = $("#schedule-focus");
+  if (!day) return;
+  const behavior = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto";
+  day.parentElement.scrollTo({ top: day.offsetTop, behavior });
+}
+
+// Переключение дня в «Домашке» по одному дню: стрелками или свайпом
 let pageAnim = "";
 const pagedNow = () => !showSettings && !showSetup && !confirmStep && !markKey && !screens.length && !!data?.days?.length &&
-  ((tab === "plan" && planView === "days") || (tab === "hw" && settings.hwMode === "pages"));
+  tab === "homework" && settings.hwMode === "pages";
 function shiftPage(delta) {
-  const plan = tab === "plan";
-  const dates = plan ? data.days.filter((d) => d.lessons.length).map((d) => d.date) : schoolDays().map((d) => d.date);
-  const cur = plan ? planDate : hwDate;
-  const next = Math.max(0, Math.min(dates.length - 1, dates.indexOf(cur) + delta));
-  if (dates[next] === cur) return;
-  if (plan) planDate = dates[next]; else hwDate = dates[next];
+  const dates = schoolDays().map((d) => d.date);
+  const next = Math.max(0, Math.min(dates.length - 1, dates.indexOf(hwDate) + delta));
+  if (dates[next] === hwDate) return;
+  hwDate = dates[next];
   pageAnim = delta > 0 ? "from-right" : "from-left";
   render();
 }
@@ -2413,6 +2561,16 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest("[data-settings-close]")) { showSettings = false; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-profile-settings]")) { $("#gear").click(); return; }
+  if (e.target.closest("[data-open-homework]")) { tab = "homework"; showSettings = false; render(); window.scrollTo(0, 0); return; }
+  const importantStep = e.target.closest("[data-important-step]");
+  if (importantStep) {
+    const list = $(".important-days"), days = [...list.children];
+    const index = days.findIndex((day) => day.dataset.importantDate === importantDate);
+    const day = days[index + Number(importantStep.dataset.importantStep)];
+    if (day) list.scrollTo({ left: importantDayPosition(list, day), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    return;
+  }
   const st = e.target.closest("[data-set]");
   if (st) {
     const key = st.dataset.set, raw = st.dataset.val, val = key === "scale" ? Number(raw) : raw;
@@ -2455,7 +2613,7 @@ document.addEventListener("click", (e) => {
   if (tb) { const y = (data.years || [])[yearIdx]; if (y) termSel[y.label] = tb.dataset.term; render(); return; }
   const tabBtn = e.target.closest("nav.tabs button");
   if (tabBtn) {
-    const order = ["hw", "marks", "plan"], from = order.indexOf(tab);
+    const order = ["hw", "plan", "marks", "profile"], from = order.indexOf(tab);
     const entering = tab !== tabBtn.dataset.tab || showSettings;
     enterAnim = entering; tab = tabBtn.dataset.tab; showSettings = false; askClearDone = false; render(); window.scrollTo(0, 0);
     if (entering) { const m = $("#main"); m.classList.remove("slide-l", "slide-r"); void m.offsetWidth; m.classList.add(order.indexOf(tab) >= from ? "slide-r" : "slide-l"); }

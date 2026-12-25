@@ -8,6 +8,7 @@ import unittest
 import urllib.parse
 from datetime import date, datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 import core
 
@@ -910,10 +911,13 @@ class RatingTests(unittest.TestCase):
         self.assertTrue(core.setup_login(self.data, "kate", "secret", base=self.base)[0])
         self.sync()
         saved = json.loads((self.data / "marks.json").read_text())
-        saved["items"]["9001"]["at"] = int(time.time()) - 7 * 3600
+        now = datetime(2026, 11, 11, 12, tzinfo=timezone.utc).timestamp()
+        saved["items"]["9001"]["at"] = int(now) - 7 * 3600
         core.write_private(self.data / "marks.json", json.dumps(saved))
         FakeSite.details_requests = 0
-        self.sync()
+        with patch.object(core, "time", wraps=time) as clock:
+            clock.time.return_value = now
+            self.sync()
         self.assertEqual(FakeSite.details_requests, 1)
 
     def test_old_history_without_mark_numbers_is_loaded_again_once(self):

@@ -68,6 +68,8 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertNotIn("/*INLINE_DATA*/null", body)
         self.assertIn('"days"', body)
+        self.assertIn('url("data:image/png;base64,', body)
+        self.assertIn('url("data:font/ttf;base64,', body)
 
     def test_version_file_matches_changelog(self):
         text = (server.ROOT / "CHANGELOG.md").read_text()

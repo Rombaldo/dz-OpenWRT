@@ -670,7 +670,7 @@ class AuthUiTests(unittest.TestCase):
         page.fill("#l-pass", PASSWORD)
         page.click("button.go")
         page.wait_for_selector("nav.tabs", state="visible")
-        page.wait_for_selector("#hello:has-text('Тест')")
+        page.wait_for_selector(".important-person:has-text('Аня')")
         self.assertNotIn(PASSWORD, page.content())                                 # пароль нигде в странице не остался
         self.assertEqual(errors, [])
 
@@ -707,7 +707,8 @@ class AuthUiTests(unittest.TestCase):
     def test_hint_in_settings(self):
         context, page, errors = self.open()
         page.wait_for_selector("nav.tabs", state="visible")
-        page.click("#gear")
+        page.click('nav.tabs button[data-tab="profile"]')
+        page.click("[data-profile-settings]")
         page.click("[data-pass=set]")
         page.fill("#p-new", PASSWORD)
         page.fill("#p-new2", PASSWORD)
@@ -774,7 +775,8 @@ class AuthUiTests(unittest.TestCase):
     def test_set_change_and_disable_from_settings(self):
         context, page, errors = self.open()
         page.wait_for_selector("nav.tabs", state="visible")
-        page.click("#gear")
+        page.click('nav.tabs button[data-tab="profile"]')
+        page.click("[data-profile-settings]")
         page.wait_for_selector(".settings")
         self.assertIn("Не задан", page.inner_text(".settings"))
         page.click("[data-pass=set]")
@@ -829,7 +831,8 @@ class AuthUiTests(unittest.TestCase):
         page.fill("#l-pass", PASSWORD)
         page.click("button.go")
         page.wait_for_selector("nav.tabs", state="visible")
-        page.click("#gear")
+        page.click('nav.tabs button[data-tab="profile"]')
+        page.click("[data-profile-settings]")
         page.click("[data-pass=logout]")
         page.wait_for_selector("#lock-form")
         self.assertFalse(page.is_visible("nav.tabs"))

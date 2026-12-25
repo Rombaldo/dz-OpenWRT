@@ -65,9 +65,12 @@ class MarksUiBase(unittest.TestCase):
         page.on("console", lambda m: self.errors.append(m.text) if m.type == "error" else None)
         if data is not None:
             page.route("**/cgi-bin/data", lambda route: route.fulfill(json=data))
+        if tab == "hw":
+            page.add_init_script("if (!localStorage.getItem('settings')) localStorage.setItem('settings', '{\"startTab\":\"homework\"}')")
         page.goto(self.url)
         page.wait_for_selector("nav.tabs")
-        page.click(f'nav.tabs button[data-tab="{tab}"]')
+        if tab != "hw":
+            page.click(f'nav.tabs button[data-tab="{tab}"]')
         page.wait_for_selector("#main h2, #main .empty, #main .day, #main .lesson, #main .scard, #main .plaques")
         return page
 
@@ -374,12 +377,15 @@ class HomeworkMarksTests(MarksUiBase):
     def test_marks_in_schedule_open_the_card_too(self):
         page = self.hw()
         page.click('nav.tabs button[data-tab="plan"]')
-        page.wait_for_selector("#main .lesson")
-        chips = page.query_selector_all(".lesson [data-mark]")
-        self.assertEqual(len(chips), 3)
-        page.click(".lesson [data-mark] >> nth=0")
+        today = page.locator("#schedule-focus .lesson [data-mark]")
+        self.assertEqual(today.count(), 3)
+        today.first.click()
         page.wait_for_selector("#modal .markmodal")
         self.assertIn("Математика", page.inner_text("#modal h3"))
+        self.assertEqual(page.inner_text("#modal .mm-big"), "5")
+        page.keyboard.press("Escape")
+        page.locator(".schedule-day:not(#schedule-focus) .lesson [data-mark]").click()
+        self.assertEqual(page.inner_text("#modal .mm-big"), "3")
         self.assertEqual(self.errors, [])
 
     def test_plain_lesson_tap_still_expands_in_homework(self):

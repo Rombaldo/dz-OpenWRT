@@ -84,7 +84,8 @@ class PushUiBase(unittest.TestCase):
         page.goto(self.url)
         page.wait_for_selector("nav.tabs")
         if settings:
-            page.click("#gear")
+            page.click('nav.tabs button[data-tab="profile"]')
+            page.click("[data-profile-settings]")
             page.wait_for_selector(".set-card:has(h2:has-text('Уведомления'))")
         return page
 

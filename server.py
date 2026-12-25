@@ -5,6 +5,7 @@
          .venv/bin/python server.py --demo   (выдуманные данные, вход не нужен)
 Открыть: http://<адрес-Mac>:8765  (адрес печатается при запуске)
 """
+import base64
 import json
 import socket
 import sys
@@ -100,7 +101,7 @@ def read_data():
 
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
-        ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png"}
+        ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".ttf": "font/ttf"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -215,6 +216,11 @@ class Handler(BaseHTTPRequestHandler):
             html = (WEB / "index.html").read_text()
             blob = json.dumps(read_data(), ensure_ascii=False).replace("</", "<\\/")
             html = html.replace("/*INLINE_DATA*/null", blob)
+            for asset in WEB.glob("dnevnik-*"):
+                reference = f'url("{asset.name}")'
+                if reference in html:
+                    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+                    html = html.replace(reference, f'url("data:{MIME[asset.suffix]};base64,{encoded}")')
             return self.send(200, html, MIME[".html"],
                              {"Content-Disposition": 'attachment; filename="dnevnik-offline.html"'})
         if path == "/":
