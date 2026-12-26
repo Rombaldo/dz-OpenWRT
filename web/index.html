@@ -2354,9 +2354,15 @@ function popScreens(depth) {
   while (screens.length > depth) screens.pop();
   renderScreen();
 }
-try { if (history.state?.scr || history.state?.m) history.replaceState({}, ""); } catch {}
+try { if (history.state?.scr || history.state?.m || history.state?.profileSettings) history.replaceState({}, ""); } catch {}
+let profileSettingsInHistory = false;
 window.addEventListener("popstate", () => {
   const st = history.state || {};
+  if (!locked && tab === "profile" && (profileSettingsInHistory || st.profileSettings)) {
+    profileSettingsInHistory = !!st.profileSettings;
+    showSettings = profileSettingsInHistory;
+    render();
+  }
   if (markKey && !st.m) { markKey = null; showMarkModal(); }               // «назад» на телефоне закрывает карточку оценки
   popScreens(st.scr || 0);
 });
@@ -2903,6 +2909,18 @@ function viewPlan() {
   if (hasTeachers && planView === "teachers") return [`<div class="settings"><button class="back" type="button" data-pview="days">‹ Дневник</button><h1>Учителя</h1>${viewTeachers()}</div>`, ""];
   const days = [...(data?.days || [])].sort((a, b) => a.date.localeCompare(b.date));
   const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
+  // Сайт иногда пропускает выходные целиком. В ленте APK у них есть отдельные карточки.
+  if (days.length > 1) {
+    const byDate = new Set(days.map((day) => day.date));
+    const first = parse(days[0].date), last = parse(days.at(-1).date);
+    for (const date = new Date(first); date <= last; date.setDate(date.getDate() + 1)) {
+      const weekday = date.getDay(), key = iso(date);
+      if ((weekday === 0 || weekday === 6) && !byDate.has(key)) {
+        days.push({ date: key, lessons: [] });
+      }
+    }
+    days.sort((a, b) => a.date.localeCompare(b.date));
+  }
   const focus = days.find((day) => day.date >= today) ?? days[days.length - 1];
   const done = store.get("done", {});
   const weekDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
@@ -3071,7 +3089,11 @@ document.addEventListener("click", (e) => {
     const first = document.querySelector("#pass-form input"); if (first) first.focus();
     return;
   }
-  if (e.target.closest("[data-settings-close]")) { showSettings = false; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-settings-close]")) {
+    if (profileSettingsInHistory && history.state?.profileSettings) history.back();
+    else { showSettings = false; render(); window.scrollTo(0, 0); }
+    return;
+  }
   const profileSection = e.target.closest("[data-profile-section]");
   if (profileSection) {
     $("#gear").click();
@@ -3140,6 +3162,10 @@ document.addEventListener("click", (e) => {
   if (tb) { const y = (data.years || [])[yearIdx]; if (y) termSel[y.label] = tb.dataset.term; render(); return; }
   const tabBtn = e.target.closest("nav.tabs button");
   if (tabBtn) {
+    if (profileSettingsInHistory && history.state?.profileSettings) {
+      history.replaceState({}, "");
+      profileSettingsInHistory = false;
+    }
     if (tab === "plan" && $(".schedule-feed")) savedDiaryScroll = $(".schedule-feed").scrollTop;
     const order = ["hw", "plan", "marks", "profile"], from = order.indexOf(tab);
     const entering = tab !== tabBtn.dataset.tab || showSettings;
@@ -3163,7 +3189,16 @@ document.addEventListener("click", (e) => {
   if (nav) shiftPage(Number(nav.dataset.nav));
 });
 
-$("#gear").addEventListener("click", () => { showSettings = !showSettings; askClearDone = false; passForm = null; passMsg = null; render(); window.scrollTo(0, 0); });
+$("#gear").addEventListener("click", () => {
+  if (!showSettings && tab === "profile") {
+    try {
+      history.pushState({ profileSettings: true }, "");
+      profileSettingsInHistory = true;
+    } catch {}
+  }
+  showSettings = !showSettings; askClearDone = false; passForm = null; passMsg = null;
+  render(); window.scrollTo(0, 0);
+});
 
 $("#refresh").addEventListener("click", async () => {
   const b = $("#refresh"); b.disabled = true; $("#ricon").className = "spin";
