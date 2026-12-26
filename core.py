@@ -419,6 +419,7 @@ def fetch_study_info(client, ids, old_years=None, now=None):
 # ---------------------------------------------------------------- рейтинг и подробности оценок
 # Всё, что Дневник.ру сам показывает ученику на страницах «Рейтинг» и в карточке оценки. Закрытое подпиской (isRestricted)
 # не берётся. Других учеников в списках знаем только по месту, классу, среднему баллу и номеру зверька-аватарки: ни имён, ни фото.
+RATING_FORMAT = 1                   # формат кэша рейтинга с отдельными списками рядом с учеником
 RATING_EVERY_HOURS = 1              # рейтинг пересчитывается вместе с оценками: раз в час и при новых оценках
 MARKS_PER_RUN = 15                  # подробностей оценок за одно обновление не больше (остальные в следующий раз)
 MARKS_RECENT_DAYS = 7               # свежие оценки перезапрашиваем: класс ещё получает оценки за ту же работу
@@ -467,13 +468,15 @@ def parse_rating_state(html):
     return state if isinstance(state, dict) else None
 
 
-def parse_board(block, me_id, classes):
+def parse_board(block, me_id, classes, preview_mode=None):
     """Список параллели: строки [место в параллели, номер класса в classes, средний балл, изменение, место в классе (0 нет), это ученик (0/1), зверёк].
     Имён и фото нет. classes пополняется названиями классов."""
     out = []
     for e in (block or {}).get("rankingPlaces") or []:
-        place = _num((e.get("ranking") or {}).get("place")) if _open(e.get("ranking")) else None
-        if not place:
+        rank = e.get("ranking")
+        restricted = not _open(rank)
+        place = _num((rank or {}).get("place")) if not restricted else None
+        if not place and not (preview_mode and restricted):
             continue
         line = e.get("ratingLine") or {}
         g = clean(line.get("groupName"))
@@ -484,8 +487,12 @@ def parse_board(block, me_id, classes):
         cp = (e.get("contextGroupRanking") or {})
         cplace = _num(cp.get("place")) if _open(cp) else None
         me = bool(e.get("isContextUser") or (me_id and str((e.get("contextPerson") or {}).get("id") or "") == me_id))
-        am = re.search(r"/(\d{1,3})\.\w+$", str(line.get("imageUrl") or ""))
-        out.append([place, classes.index(g), mark, _change(e.get("averageMarkChange")), cplace or 0, 1 if me else 0, int(am.group(1)) if am else 0])
+        am = re.search(r"/animalrating/(\d{1,3})\.png(?:\?.*)?$", str(line.get("imageUrl") or ""))
+        change = _change(e.get("averageMarkChange")) if _open(e.get("averageMarkChange")) else ""
+        if preview_mode == "class":
+            cplace, place = place, 0
+        out.append([place or 0, classes.index(g), mark if not restricted else "", change, cplace or 0,
+                    1 if me else 0, int(am.group(1)) if am else 0])
     return out
 
 
@@ -610,10 +617,14 @@ def parse_rating(feed, state=None, names=None, subject_pages=None):
     out["classes"] = classes
     if board:
         out["board"] = board
+    for key, block, mode in (("classPreview", "groupRating", "class"), ("parallelPreview", "parallelRating", "all")):
+        preview = parse_board(state.get(block), me, classes, preview_mode=mode)
+        if any(row[5] for row in preview):
+            out[key] = preview
     m = re.search(r"\(([^()]{1,40})\)\s*$", clean((state.get("ratingDescription") or {}).get("body")))
     if m:
         out["period"] = m.group(1)
-    return out if (out["class"] or out["parallel"] or out["subjects"]) else None
+    return out if any(out.get(key) for key in ("class", "parallel", "subjects", "classPreview", "parallelPreview")) else None
 
 
 
@@ -694,7 +705,13 @@ def fetch_rating(client, ids, names=None, gid=None):
     if not gid:
         return None
     pid = ids["personId"]
-    feed = client.json(f"/ratings/feed-widget?groupId={gid}&childPersonId={pid}&page=userfeed")
+    feed_failed = None
+    try:
+        feed = client.json(f"/ratings/feed-widget?groupId={gid}&childPersonId={pid}&page=userfeed")
+        feed = feed if isinstance(feed, dict) else {}
+    except NeedLogin as error:
+        # Конечная точка виджета может быть недоступна, хотя сама страница рейтинга открывается.
+        feed_failed, feed = error, {}
     state = None
     try:
         state = parse_rating_state(client.page(f"/statistics?childPersonId={pid}&groupId={gid}&subjectId=0&isGroup=True"))
@@ -702,16 +719,16 @@ def fetch_rating(client, ids, names=None, gid=None):
         raise
     except Exception:
         pass                    # без этой страницы остаются места из «Ленты», только без «из скольких» и списка параллели
+    if feed_failed and not state:
+        raise feed_failed
     pages = {}
     sids = [str((t.get("subject") or {}).get("id")) for t in ((state or {}).get("subjectTop") or {}).get("subjects") or [] if isinstance(t, dict)]
     sids += [str((e.get("subject") or {}).get("id")) for e in feed.get("personalRatingBySubjectEvents") or []]
     for sid in dict.fromkeys(sids):
         try:
             pages[sid] = client.json(f"/ratings/subject?childPersonId={pid}&groupId={gid}&subjectId={sid}")
-        except NeedLogin:
-            raise
         except Exception:
-            pass                # по этому предмету останется только место в параллели
+            pass                # при отказе отдельного виджета остаются данные страницы и ленты
     return parse_rating(feed, state, names, pages)
 
 
@@ -1194,7 +1211,9 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
         pass
     # рейтинг и подробности оценок: рейтинг раз в час и сразу при новых оценках, подробности по 15 оценок за раз; сбой не мешает дневнику
     rating_age_h = (time.time() - rating_path.stat().st_mtime) / 3600 if rating_path.exists() else 1e9
-    rating_due = history_changed or rating_age_h >= RATING_EVERY_HOURS
+    rating_due = history_changed or rating_age_h >= RATING_EVERY_HOURS or (
+        bool(rating) and rating.get("format") != RATING_FORMAT
+    )
     marks_due = bool(marks_pending(history, marks_store, time.time()))
     if rating_due or marks_due or marks_file.get("v") != MARKS_FORMAT:
         try:
@@ -1203,7 +1222,9 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
             gid = current_group(site, ids)
             if rating_due and gid:
                 names = {l["subjectId"]: l["subject"] for d in history.values() for l in d["lessons"] if l.get("subjectId")}
-                new_rating = fetch_rating(site, ids, names, gid) or {}     # {}: сайт рейтинг не отдаёт (нет подписки); помним, чтобы не спрашивать каждый раз
+                new_rating = fetch_rating(site, ids, names, gid) or {}     # {}: сайт рейтинг не отдаёт; повторим в обычный срок
+                if new_rating:
+                    new_rating["format"] = RATING_FORMAT
                 if new_rating != (rating or {}) or not rating_path.exists():
                     write_private(rating_path, json.dumps(new_rating, ensure_ascii=False))
                 else:
@@ -1214,7 +1235,8 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
                 fetch_mark_details(site, ids, gid, history, marks_store)
             write_private(marks_path, json.dumps({"v": MARKS_FORMAT, "items": marks_store}, ensure_ascii=False))
         except Exception:
-            pass
+            if rating_due and rating:
+                rating = dict(rating, stale=True)
     age_h = (time.time() - session_path.stat().st_mtime) / 3600 if session_path.exists() else 1e9
     if relogged or age_h >= session_save_hours:
         write_private(session_path, json.dumps(jar_to_list(jar, also=extra), ensure_ascii=False))

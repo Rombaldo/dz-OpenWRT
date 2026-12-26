@@ -15,12 +15,17 @@
 // Тема и размер применяются до отрисовки, чтобы страница не мигала
 try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   if (s.theme === "light" || s.theme === "dark") document.documentElement.dataset.theme = s.theme;
-  if ([0.8, 0.9, 1.1, 1.2].includes(s.scale)) document.documentElement.style.zoom = s.scale; } catch (e) {}
+  if ([0.8, 0.9, 1.1, 1.2].includes(s.scale)) {
+    document.documentElement.style.zoom = s.scale;
+    document.documentElement.style.setProperty("--ui-scale", s.scale);
+  } } catch (e) {}
 </script>
 <style>
   /* ===================== Оформление «Мой дневник» 2.0 =====================
      Токены цвета и формы. Тёмная тема переопределяет только токены. */
   :root {
+    --app-viewport-height: calc(100dvh / var(--ui-scale, 1));
+    --tabs-safe-area: calc(env(safe-area-inset-bottom) / var(--ui-scale, 1));
     --bg: #f3f5fb; --bg-2: #e9edf8; --card: #ffffff; --card-2: #f5f7fc; --ink: #131a33; --muted: #6a7390; --line: #e6e9f2;
     --brand: #3b63f0; --brand-2: #7454f5; --brand-ink: #ffffff; --brand-soft: #e8eeff; --brand-deep: #1b2a7a;
     --ok: #13a057; --ok-soft: #dff6e9;
@@ -211,7 +216,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .nav .ttl small { display: block; font-weight: 500; color: var(--muted); font-size: 15px; }
   .nav .ttl .totoday { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--brand); background: var(--brand-soft); padding: 2px 10px; border-radius: 99px; }
   .schedule-lessons { display: grid; gap: 8px; }
-  body:has(.schedule-feed) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(56px + env(safe-area-inset-bottom)); background: var(--original-surface); }
+  body:has(.schedule-feed) { display: flex; flex-direction: column; height: var(--app-viewport-height); padding-bottom: calc(56px + var(--tabs-safe-area)); background: var(--original-surface); }
   body:has(.schedule-feed) > header { display: none; }
   #main:has(.schedule-feed), .grid:has(.schedule-feed), .grid > div:has(.schedule-feed) {
     display: flex; flex: 1; flex-direction: column; min-height: 0;
@@ -428,7 +433,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     :root:not([data-theme="light"]) { --original-surface: #232629; --original-text: #f2f2f2; --original-muted: #b6b6b6; --original-blue: #89baf3; --original-gray: #171717; }
   }
   nav.tabs { position: fixed; inset: auto 0 0; z-index: 10; display: flex; justify-content: center;
-    padding: 0 0 env(safe-area-inset-bottom); background: var(--original-surface); box-shadow: 0 -1px 3px #0001;
+    padding: 0 0 var(--tabs-safe-area); background: var(--original-surface); box-shadow: 0 -1px 3px #0001;
     font-family: "Дневник Roboto", Roboto, sans-serif; }
   nav.tabs button { flex: 1; max-width: 168px; min-width: 0; border: 0; background: transparent; color: var(--original-muted);
     padding: 0 2px; min-height: 56px; display: grid; grid-template-rows: 29px 16px; justify-items: center; align-content: end;
@@ -442,7 +447,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   nav.tabs [data-tab="marks"] { --tab-icon: url("dnevnik-ic_grades.png"); }
   nav.tabs [data-tab="profile"] { --tab-icon: url("dnevnik-ic_profile.png"); }
 
-  body.important-screen { background: var(--original-surface); padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  body.important-screen { background: var(--original-surface); padding-bottom: calc(56px + var(--tabs-safe-area)); }
   body.important-screen > header { display: none; }
   body.important-screen #main { max-width: 720px; padding: 0; color: var(--original-text); font-family: "Дневник Roboto", Roboto, sans-serif; }
   .important-hero { padding: calc(9px + env(safe-area-inset-top)) 16px 0; background: linear-gradient(125deg,#3567df,#648cf0); color: white; }
@@ -890,7 +895,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     --android-panel: #e9f0f4;
     --android-muted: #91a5bf;
     --android-lesson-strip: #e4effd;
-    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+    padding-bottom: calc(56px + var(--tabs-safe-area));
   }
   :root[data-theme="dark"] .android-screen {
     --android-gradient: linear-gradient(148deg, #203e80, #405f9a);
@@ -907,7 +912,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .android-grades > header, .android-profile > header { display: none; }
   .android-grades #main, .android-profile #main { max-width: 720px; padding: 0; color: var(--original-text); }
-  .android-grades, .android-profile { min-height: 100dvh; background: var(--android-panel); }
+  .android-grades, .android-profile { min-height: var(--app-viewport-height); background: var(--android-panel); }
   .android-screen #main > .ver { display: none; }
   .android-screen nav.tabs button {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1019,7 +1024,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   }
   .daybook-filter { margin: 4px auto; background: var(--original-surface); }
 
-  .grade-controls { display: flex; gap: 8px; padding: 20px 16px 16px; align-items: stretch; }
+  .grade-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 16px 16px; align-items: stretch; }
   .grade-controls select, .grade-controls button {
     min-width: 0; max-width: 100%; min-height: 34px; padding: 2px 7px; color: var(--original-text);
     border-radius: 8px; border: 0; background: var(--original-surface); font: inherit; font-size: 14px;
@@ -1210,6 +1215,19 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .profile-sub .profile-topics { width: 100%; min-height: 48px; }
   .profile-sub .setbtn[href] { display: flex; align-items: center; justify-content: center; text-decoration: none; }
   .profile-sub .profile-pay-info { background: linear-gradient(#0a53bc,#070a49); color: white; }
+  .native-lock { --native-icon: url("dnevnik-native-rating-lock.svg"); }
+  .important-rank-row .native-lock { font-size: 15px; }
+  .av, .pav, .important-rank-avatar { overflow: hidden; }
+  .original-anonymous[data-animal] {
+    background-image: url("dnevnik-rating-animals.png");
+    background-size: 800% 800%;
+    background-position: var(--animal-x) var(--animal-y);
+  }
+  .av .rating-own-photo, .pav .rating-own-photo, .important-rank-avatar .rating-own-photo {
+    width: 100%; height: 100%; display: block; border-radius: 50%; overflow: hidden;
+    background: url("dnevnik-native-avatar.png") center / cover no-repeat;
+  }
+  .rating-stale { margin: 8px 16px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -1380,6 +1398,7 @@ function applySettings() {
   const root = document.documentElement;
   if (settings.theme === "auto") delete root.dataset.theme; else root.dataset.theme = settings.theme;
   root.style.zoom = settings.scale === 1 ? "" : String(settings.scale);
+  root.style.setProperty("--ui-scale", settings.scale);
 }
 function setSetting(key, value) {
   settings[key] = value;
@@ -1541,7 +1560,7 @@ async function finishLogout() {                      // второе подтв�
   if (!r.ok) { confirmError = r.message || "Не получилось."; return render(); }
   confirmStep = 0;
   try { localStorage.removeItem("cache"); localStorage.removeItem("done"); } catch {}      // на устройстве ничего от прежнего аккаунта не остаётся
-  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; savedDiaryScroll = null; screens = []; markKey = null;
+  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; savedDiaryPosition = null; screens = []; markKey = null;
   setupMsg = { ok: true, text: r.message || "Вы вышли из аккаунта." };
   data = null;
   await load();
@@ -1638,17 +1657,13 @@ function render() {
   }
   enterAnim = false;
   // При обновлении данные могут добавить дни выше видимой области.
-  const previousFeed = $(".schedule-feed");
-  const scroll = previousFeed?.scrollTop ?? 0;
-  const previousDay = previousFeed && Array.from(previousFeed.querySelectorAll(".schedule-day")).reverse().find((day) => day.offsetTop <= scroll);
-  const offset = scroll - (previousDay?.offsetTop ?? 0);
+  const position = diaryPosition($(".schedule-feed")) || savedDiaryPosition;
   $("#main").innerHTML = (showSetup && !setupWait ? "" : statusBanner()) + body + (data?.version ? `<div class="ver">Мой дневник · версия ${esc(data.version)}</div>` : "");
   bindImportantDays();
   const feed = $(".schedule-feed");
   if (feed) {
-    const day = previousDay && Array.from(feed.children).find((day) => day.dataset.date === previousDay.dataset.date);
-    if (day) feed.scrollTop = day.offsetTop + offset;
-    else if (savedDiaryScroll !== null) feed.scrollTop = savedDiaryScroll;
+    const day = position && Array.from(feed.children).find((entry) => entry.dataset.date === position.date);
+    if (day) feed.scrollTop = day.offsetTop + position.offset;
     else scrollScheduleToToday();
     updateScheduleToday(feed);
     feed.addEventListener("scroll", () => updateScheduleToday(feed), { passive: true });
@@ -2127,12 +2142,13 @@ function viewHw() {
 let importantDate;
 function viewImportant() {
   const rating = ratingData();
-  const neighbours = around(listFor(rating?.board || [], "class"));
+  const board = rating?.board || [];
+  const neighbours = rating?.classPreview || (myRow(board) ? around(listFor(board, "class")) : []);
   const rankingRows = neighbours.map((row) => {
-    const rank = row[R_K] || row[R_P];
-    return `<span class="important-rank-row ${row[R_ME] ? "current" : ""}"><span class="important-place">${esc(rank)}</span>
-      <span class="important-rank-avatar" aria-hidden="true">${anonymousAvatar}</span>
-      <strong>${esc(row[R_M])}</strong>
+    const rank = row[R_K];
+    return `<span class="important-rank-row ${row[R_ME] ? "current" : ""}"><span class="important-place">${rank ? esc(rank) : ratingLock()}</span>
+      <span class="important-rank-avatar" aria-hidden="true">${ratingAvatar(row)}</span>
+      <strong>${row[R_M] ? esc(row[R_M]) : ratingLock()}</strong>
       ${row[R_D] ? `<span class="important-change ${downChange(row[R_D]) ? "down" : ""}">${esc(fmtChange(row[R_D]))}</span>` : ""}</span>`;
   }).join("");
   const ratingRows = rankingRows || [[rating?.class, "место в классе"], [rating?.parallel, "место в параллели"]]
@@ -2146,7 +2162,8 @@ function viewImportant() {
     <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
     ${dayScheduleCard(day, today, mins, done)}</section>`).join("");
   return [`${studentContext()}<section class="important-hero" aria-label="Важное">
-    ${ratingRows ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}</button>` : ""}</section>
+    ${ratingRows ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}</button>` : ""}
+    ${rating?.stale ? '<p class="rating-stale">Рейтинг не обновился. Показаны сохранённые данные.</p>' : ""}</section>
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
       <button type="button" data-important-step="-1" aria-label="Предыдущий день">${nativeIcon("prev")}</button>
@@ -2236,18 +2253,25 @@ function profileScreen({ kind }) {
 
 // ---------- Рейтинг и подробности оценок: данные, которые Дневник.ру сам показывает ученику (роутер их не угадывает и закрытое подпиской не берёт) ----------
 const shortDate = (s) => { const d = parse(String(s).slice(0, 10)); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };       // месяцы пишем полностью, как везде
-const anonymousAvatar = '<i class="original-anonymous" aria-hidden="true"></i>';
+const ratingLock = () => `<span role="img" aria-label="Место или балл недоступны">${nativeIcon("lock")}</span>`;
+function ratingAvatar(row) {
+  if (row[R_ME]) return studentAvatar("rating-own-photo");
+  const id = row[R_A];
+  const index = Number.isInteger(id) && id >= 1 && id <= 60 ? id - 1 : null;
+  const sprite = index === null ? "" : ` data-animal="${id}" style="--animal-x:${(index % 8) * 100 / 7}%;--animal-y:${Math.floor(index / 8) * 100 / 7}%"`;
+  return `<i class="original-anonymous" aria-hidden="true"${sprite}></i>`;
+}
 const ratingData = () => settings.showRating ? data?.rating || null : null;
 const ratingFor = (name) => (ratingData()?.subjects || []).find((x) => x.name === name) || null;
 const fmtChange = (c) => String(c || "").replace(/^([+-])/, "$1 ");
 const downChange = (c) => String(c || "").startsWith("-");
 const MOOD = { Good: "good", Average: "mid", Bad: "bad" };     // «mid», а не «avg»: класс .avg уже занят подписью среднего балла
 const mood = (m) => MOOD[m] || "good";
-const R_P = 0, R_C = 1, R_M = 2, R_D = 3, R_K = 4, R_ME = 5;     // столбцы строки списка параллели
+const R_P = 0, R_C = 1, R_M = 2, R_D = 3, R_K = 4, R_ME = 5, R_A = 6;     // столбцы строки списка параллели
 const myRow = (rows) => rows.find((r) => r[R_ME]) || null;
 function listFor(board, mode) {                                           // «class»: только свой класс по месту в классе; иначе вся параллель
   const me = myRow(board);
-  if (mode === "class" && me) return board.filter((r) => r[R_C] === me[R_C]).sort((a, b) => (a[R_K] || 9999) - (b[R_K] || 9999));
+  if (mode === "class") return me ? board.filter((r) => r[R_C] === me[R_C] && r[R_K]).sort((a, b) => a[R_K] - b[R_K]) : [];
   return board;
 }
 function around(rows) {                                                    // три строки: ученик и соседи
@@ -2276,13 +2300,14 @@ function classTone(idx, mine) {                                           // с�
 
 function boardRow(r, mode, myCls, classes, opt = {}) {
   const place = mode === "class" ? r[R_K] : r[R_P], mine = r[R_C] === myCls, name = classes[r[R_C]] || "", tone = classTone(r[R_C], myCls);
-  const badge = mode === "class" ? `<span class="dia sm">${place}</span>` : `<span class="dw"><span class="cir ${tone}">${place}</span>${place === 1 ? `<i class="crown" aria-hidden="true"></i>` : ""}</span>`;
-  const who = r[R_ME] ? esc((data?.student?.name || "Я").slice(0, 1).toUpperCase()) : anonymousAvatar;
+  const position = place ? esc(place) : ratingLock();
+  const badge = mode === "class" ? `<span class="dia sm">${position}</span>` : `<span class="dw"><span class="cir ${tone}">${position}</span>${place === 1 ? `<i class="crown" aria-hidden="true"></i>` : ""}</span>`;
+  const who = ratingAvatar(r);
   const chg = r[R_D] ? `<span class="dl ${downChange(r[R_D]) ? "neg" : "pos"} ${r[R_ME] ? "solid" : ""}">${esc(fmtChange(r[R_D]))}</span>` : "";
   const has = mode === "all" && r[R_K] && mine;
   const right = has ? `<span class="rk"><span class="dia sm">${r[R_K]}</span><small>место<br>в ${esc(name)}</small></span>` : (opt.reserve ? `<span class="rk ph"></span>` : "");
   return `<div class="brow ${r[R_ME] ? "me" : ""}">${badge}<span class="bline" style="--f:${barFrac(r[R_M], opt.scale).toFixed(3)}"><span class="bar2 ${tone}"><span>${esc(name)}</span><i class="av ${r[R_ME] ? "own" : ""}">${who}</i></span>
-    <span class="bm">${esc(r[R_M])}</span>${chg}</span>${right}</div>`;
+    <span class="bm">${r[R_M] ? esc(r[R_M]) : ratingLock()}</span>${chg}</span>${right}</div>`;
 }
 function boardRows(rows, mode, myCls, classes, scaleRows = rows) {          // список строк: полоски одной шкалы, место справа занимает одно и то же место у всех
   const opt = { scale: barScale(scaleRows), reserve: mode === "all" && rows.some((r) => r[R_K] && r[R_C] === myCls) };
@@ -2383,7 +2408,7 @@ function clsScreen(sc) {
     ${st.length > 3 ? `<div class="note-calc">${st.slice(3).map((x) => `${x.place}. ${esc(classes[x.c] || "?")} · ${fmtAvg(x.avg)}`).join(" · ")}</div>` : ""}</div>`;
   if (me) {
     const mates = board.filter((x) => x[R_C] === myCls).sort((a, b) => (a[R_K] || 999) - (b[R_K] || 999));
-    const ava = (x) => `<div class="pav ${x[R_ME] ? "own" : ""}">${x[R_ME] ? esc((data?.student?.name || "Я").slice(0, 1)) : anonymousAvatar}</div>`;
+    const ava = (x) => `<div class="pav ${x[R_ME] ? "own" : ""}">${ratingAvatar(x)}</div>`;
     h += `<div class="scr-card"><div class="scr-card-h"><b>Топ учеников ${esc(classes[myCls] || "")}</b></div>${podium(mates.slice(0, 3).map((x) => Object.assign([...x], { label: x[R_M] })), ava)}</div>`;
     const ups = mates.filter((x) => x[R_D] && !downChange(x[R_D])).sort((a, b) => markNum(b[R_D]) - markNum(a[R_D])).slice(0, 3);
     if (ups.length) h += `<div class="scr-card"><div class="scr-card-h"><b>Топ изменений ср. балла</b></div>${ups.map((x) => boardRow(x, "class", myCls, classes)).join("")}</div>`;
@@ -2454,8 +2479,12 @@ function ratingScreen(sc) {
   if (view === "cls") return { html: h + classesView(), theme: "blue" };
   h += ratingPlaques(true);
   h += sparkChart();
-  const mini = (mode) => boardRows(around(listFor(board, mode)), mode, me?.[R_C], classes, listFor(board, mode));
-  if (board.length && me) {
+  if (r?.stale) h += '<p class="scr-note">Рейтинг не обновился. Показаны сохранённые данные.</p>';
+  const mini = (mode) => {
+    const rows = r?.[mode === "class" ? "classPreview" : "parallelPreview"] || around(listFor(board, mode));
+    return boardRows(rows, mode, (myRow(rows) || me)?.[R_C], classes);
+  };
+  if ((board.length && me) || r?.classPreview || r?.parallelPreview) {
     h += `<h2 class="scr-h">Рейтинг общий</h2><div class="scr-card"><div class="scr-card-h"><b>Место в классе</b><button class="lnk" data-open-board="" data-bmode="class">Открыть все</button></div>${mini("class")}</div>
       <div class="scr-card"><div class="scr-card-h"><b>Место в параллели</b><button class="lnk" data-open-board="" data-bmode="all">Открыть все</button></div>${mini("all")}</div>`;
   }
@@ -2473,7 +2502,11 @@ function subjectRow(x) {
 }
 function boardScreen(sc) {
   const r = ratingData(), sub = sc.name ? ratingFor(sc.name) : null, classes = r?.classes || [];
-  const board = (sub ? sub.board : r?.board) || [], me = myRow(board), rows = listFor(board, sc.mode);
+  const board = (sub ? sub.board : r?.board) || [];
+  const full = listFor(board, sc.mode);
+  const rows = full.length && myRow(full) ? full
+    : (!sub && r?.[sc.mode === "class" ? "classPreview" : "parallelPreview"]) || full;
+  const me = myRow(rows) || myRow(board);
   const k = sub ? sub.classPlace : r?.class?.place, pl = sub ? sub.place : r?.parallel?.place;
   const nm = data?.student?.name || "Ученик";
   const toggle = sc.mode === "class" ? "Показать все" : (me ? classes[me[R_C]] || "Класс" : "Класс");
@@ -2532,9 +2565,11 @@ function subjectCard(name, list) {
 }
 function ratingPlaques(withPast = true) {
   const r = ratingData();
-  if (!r || !(r.class?.place || r.parallel?.place)) return "";
-  const one = (x, kind, label, key) => (x?.place ? `<button class="plq" data-open-rating><span class="${kind}">${x.place}</span><b>Рейтинг<br>${label}${withPast ? pastLine(x.place, (e) => e[key]) : ""}</b></button>` : "");
-  return `<div class="plaques">${one(r.class, "dia", "в классе", "c")}${one(r.parallel, "dia s", "в параллели", "p")}</div>`;
+  if (!r || !(r.class?.place || r.parallel?.place || r.classPreview?.length || r.parallelPreview?.length)) return "";
+  const one = (side, preview, kind, label, key) => (side?.place || preview?.length)
+    ? `<button class="plq" data-open-rating><span class="${kind}">${side?.place ? esc(side.place) : ratingLock()}</span><b>Рейтинг<br>${label}${withPast && side?.place ? pastLine(side.place, (e) => e[key]) : ""}</b></button>`
+    : "";
+  return `<div class="plaques">${one(r.class, r.classPreview, "dia", "в классе", "c")}${one(r.parallel, r.parallelPreview, "dia s", "в параллели", "p")}</div>`;
 }
 
 // Окно предмета: соседи в рейтинге, средний балл с подсказкой сайта и все оценки по предмету
@@ -2958,7 +2993,7 @@ function viewMarks() {
 
 // ---------- Расписание ----------
 // ---------- Учителя ----------
-let planView = "days", planHomeworkOnly = false, savedDiaryScroll = null;
+let planView = "days", planHomeworkOnly = false, savedDiaryPosition = null;
 const teachersOf = (subject) => data?.teachers?.[subject] || [];
 const teacherShort = (subject) => (settings.teachers ? teachersOf(subject).map((t) => t.short || t.name).join(", ") : "");
 function viewTeachers() {
@@ -3010,6 +3045,14 @@ function viewPlan() {
       ${sections ? `<div class="daybook-filter" role="group" aria-label="Фильтр уроков">
         <button type="button" data-plan-filter="all" aria-pressed="${!planHomeworkOnly}">Все</button>
         <button type="button" data-plan-filter="homework" aria-pressed="${planHomeworkOnly}">Только ДЗ</button></div>` : ""}</div>`, ""];
+}
+
+function diaryPosition(feed) {
+  if (!feed) return null;
+  const scroll = feed.scrollTop;
+  const days = [...feed.querySelectorAll(".schedule-day")];
+  const day = [...days].reverse().find((entry) => entry.offsetTop <= scroll + 1) || days[0];
+  return day ? { date: day.dataset.date, offset: scroll - day.offsetTop } : null;
 }
 
 function updateScheduleToday(feed) {
@@ -3240,7 +3283,7 @@ document.addEventListener("click", (e) => {
       history.replaceState({}, "");
       profileSettingsInHistory = false;
     }
-    if (tab === "plan" && $(".schedule-feed")) savedDiaryScroll = $(".schedule-feed").scrollTop;
+    if (tab === "plan" && $(".schedule-feed")) savedDiaryPosition = diaryPosition($(".schedule-feed"));
     const order = ["hw", "plan", "marks", "profile"], from = order.indexOf(tab);
     const entering = tab !== tabBtn.dataset.tab || showSettings;
     if (tabBtn.dataset.tab === "plan") planView = "days";

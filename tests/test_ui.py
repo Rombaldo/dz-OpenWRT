@@ -773,6 +773,34 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(bg(dark_os), light)                                                 # светлую можно выбрать и при тёмном устройстве
         self.assertEqual(errors + errors2, [])
 
+    def test_daybook_stays_between_header_and_tabs_at_all_font_sizes(self):
+        page, errors = self.open_ctx(320, 568)
+        page.emulate_media(reduced_motion="reduce")
+        page.locator('nav.tabs button[data-tab="plan"]').click()
+        page.evaluate("""() => {
+            const focus = data.days.findIndex(day => day.date >= todayIso());
+            const start = Math.max(0, focus - 3);
+            data.days = data.days.slice(start, start + 7);
+            render();
+        }""")
+        for width, height in ((320, 568), (375, 812), (384, 790), (768, 1024), (1280, 720)):
+            page.set_viewport_size({"width": width, "height": height})
+            for scale in (0.8, 0.9, 1, 1.1, 1.2):
+                page.evaluate("(scale) => { setSetting('scale', scale); render(); }", scale)
+                bounds = page.evaluate("""() => {
+                    const get = selector => document.querySelector(selector).getBoundingClientRect();
+                    const nav = get('nav.tabs'), feed = get('.schedule-feed'), filter = get('.daybook-filter');
+                    return { navTop: nav.top, navBottom: nav.bottom, feedHeight: feed.height,
+                             filterBottom: filter.bottom, width: document.documentElement.scrollWidth };
+                }""")
+                state = (width, height, scale, bounds)
+                self.assertAlmostEqual(bounds["navBottom"], height, delta=2, msg=state)
+                self.assertTrue(-1 <= bounds["navTop"] - bounds["filterBottom"] <= 8, state)
+                self.assertGreater(bounds["feedHeight"], 170, state)
+                self.assertLessEqual(bounds["width"], width + 1, state)
+        self.assertEqual(errors, [])
+        page.close()
+
     def test_scale_is_one_for_every_screen_and_nothing_overflows(self):
         for scale, expect in (("0.9", 0.9), ("1.1", 1.1), ("1.2", 1.2)):
             page, errors = self.open_ctx(settings={"scale": float(scale)})

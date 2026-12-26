@@ -20,6 +20,25 @@ class RatingUiTests(MarksUiBase):
         page.close()
         self.assertEqual(self.errors, [])
 
+    def test_important_uses_the_class_preview_and_distinct_animal_icons(self):
+        data = page_data()
+        data["rating"]["classPreview"] = [
+            [0, 0, "4,20", "", 4, 0, 22],
+            [0, 0, "4,10", "", 5, 1, 0],
+            [0, 0, "", "", 0, 0, 7],
+        ]
+        page = self.open(data=data, tab="hw")
+        page.emulate_media(reduced_motion="reduce")
+        page.locator('nav.tabs button[data-tab="hw"]').click()
+        places = page.locator(".important-rank-row .important-place")
+        self.assertEqual(places.all_inner_texts(), ["4", "5", ""])
+        self.assertEqual(places.last.locator(".native-lock").count(), 1)
+        animals = page.locator(".important-rating [data-animal]")
+        self.assertEqual(animals.evaluate_all("nodes => nodes.map(n => n.dataset.animal)"), ["22", "7"])
+        self.assertNotEqual(animals.first.evaluate("n => getComputedStyle(n).backgroundPosition"),
+                            animals.last.evaluate("n => getComputedStyle(n).backgroundPosition"))
+        self.assertEqual(self.errors, [])
+
     def test_marks_tab_shows_plaques_cards_hint_tile_and_streak(self):
         page = self.open()
         self.assertEqual([x.strip().split()[0] for x in page.eval_on_selector_all(".plq", "e => e.map(x => x.innerText)")], [str(page_data()["rating"]["class"]["place"]), "35"])

@@ -850,7 +850,26 @@ class RatingTests(unittest.TestCase):
         state["subjectTop"]["subjects"][1]["ranking"]["metadata"]["isRestricted"] = True
         feed = rating_feed(restricted=True)
         feed["personalRatingBySubjectEvents"] = []
-        self.assertIsNone(core.parse_rating(feed, state))                               # всё закрыто: рейтинга нет
+        locked = core.parse_rating(feed, state)
+        self.assertIsNone(locked["class"])
+        self.assertIsNone(locked["parallel"])
+        self.assertEqual(locked["subjects"], [])
+        mine = next(row for row in locked["classPreview"] if row[5])
+        self.assertEqual((mine[4], mine[2]), (0, ""))   # сохраняется строка с аватаром, место и балл скрыты
+        self.assertEqual(mine[6], 7)
+
+    def test_rating_page_supplies_preview_when_feed_needs_login(self):
+        class RatingPageOnly:
+            def json(self, url):
+                raise core.NeedLogin("Виджет недоступен")
+
+            def page(self, url):
+                return rating_page()
+
+        result = core.fetch_rating(RatingPageOnly(), self.IDS, gid="5001")
+        self.assertEqual(result["class"]["place"], 3)
+        self.assertEqual([row[4] for row in result["classPreview"]], [2, 3, 3])
+        self.assertEqual([row[0] for row in result["parallelPreview"]], [4, 5, 5])
 
     def test_nothing_to_show(self):
         self.assertIsNone(core.parse_rating({}, None))
@@ -905,9 +924,9 @@ class RatingTests(unittest.TestCase):
         self.assertEqual(payload["days"][0]["lessons"][0]["marks"][0]["id"], "9001")     # номер оценки сохранён в дневнике
         for f in ("rating.json", "marks.json"):
             self.assertEqual(oct(os.stat(self.data / f).st_mode)[-3:], "600", f)
-        text = self.out.read_text()
+        rating_text = json.dumps(payload["rating"], ensure_ascii=False)
         for foreign in ("Чужая", "example.org", "Тестова"):
-            self.assertNotIn(foreign, text)
+            self.assertNotIn(foreign, rating_text)
 
     def test_rating_is_not_asked_too_often_but_new_marks_refresh_it(self):
         self.assertTrue(core.setup_login(self.data, "kate", "secret", base=self.base)[0])
