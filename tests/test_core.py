@@ -593,10 +593,22 @@ class StudyInfoTests(unittest.TestCase):
 
     def test_student_school_and_class_are_read_from_the_page(self):
         student, groups = core.parse_student(STATE_HTML, self.IDS)
-        self.assertEqual(student, {"name": "Аня", "school": 'МБОУ "Школа № 1"', "class": "5А"})   # кавычки в названии школы целы
+        self.assertEqual(student, {"name": "Аня", "school": 'МБОУ "Школа № 1"', "class": "5А", "avatarUrl": ""})   # кавычки в названии школы целы
         self.assertNotIn("Тестова", json.dumps(student, ensure_ascii=False))                        # фамилию не храним
         self.assertEqual([(g["year"], g["className"]) for g in groups], [(2026, "5А"), (2025, "4А")])   # внеурочка не попала
         self.assertEqual([p["number"] for p in groups[0]["periods"]], [0, 1, 2])
+
+    def test_avatar_has_to_be_an_https_dnevnik_link(self):
+        for url, expected in (
+            ("//b4.csdnevnik.ru/avatar-test.jpg", "https://b4.csdnevnik.ru/avatar-test.jpg"),
+            ("http://b4.csdnevnik.ru/avatar-test.jpg", ""),
+            ("https://dnevnik.ru.example.org/avatar-test.jpg", ""),
+            ("https://user@b4.csdnevnik.ru/avatar-test.jpg", ""),
+        ):
+            with self.subTest(url=url):
+                html = STATE_HTML.replace('"firstName":', f'"avatarUrl":{json.dumps(url)},"firstName":', 1)
+                student, _ = core.parse_student(html, self.IDS)
+                self.assertEqual(student["avatarUrl"], expected)
 
     def test_student_of_another_person_is_ignored(self):
         student, _ = core.parse_student(STATE_HTML, {"personId": "999", "schoolId": "2222222222"})

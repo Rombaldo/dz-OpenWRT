@@ -284,8 +284,17 @@ def parse_student(html, ids):
     groups.sort(key=lambda x: -x["year"])
     if not main:
         return None, groups
+    avatar_url = ""
+    if isinstance(main.get("avatarUrl"), str) and main["avatarUrl"].strip():
+        try:
+            candidate = urllib.parse.urljoin(BASE + "/", main["avatarUrl"].strip())
+            parsed = urlparse(candidate)
+            if trusted_link(candidate) and parsed.username is None and parsed.password is None:
+                avatar_url = candidate
+        except ValueError:
+            pass
     student = {"name": clean(main.get("firstName")), "school": clean(main.get("schoolName")),
-               "class": groups[0]["className"] if groups else ""}
+               "class": groups[0]["className"] if groups else "", "avatarUrl": avatar_url}
     return student, groups
 
 
@@ -1159,7 +1168,7 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
     # ученик, школа и итоговые оценки по годам: не чаще раза в 3 часа; сбой не мешает дневнику
     info_age_h = (time.time() - years_path.stat().st_mtime) / 3600 if years_path.exists() and student else 1e9
     stale_format = any(y.get("format") != STUDY_FORMAT for y in (years or []))     # данные сохранены старой версией программы
-    if info_age_h >= INFO_EVERY_HOURS or stale_format:
+    if info_age_h >= INFO_EVERY_HOURS or stale_format or (student and "avatarUrl" not in student):
         try:
             ids = read_json(ids_path, None)
             new_student, new_years = fetch_study_info(Client(jar, base=base), ids, years)

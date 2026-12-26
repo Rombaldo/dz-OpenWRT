@@ -923,6 +923,9 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     color: var(--original-text); background: var(--original-surface); border-radius: 8px;
   }
   .student-context .important-initial { width: 28px; height: 28px; background: #e5edfc; }
+  .important-screen .student-context {
+    position: sticky; top: 0; z-index: 4; background: linear-gradient(125deg,#3463d8,#507bdf);
+  }
   .student-context .important-person > div { min-width: 0; }
   .student-context b, .student-context small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .student-context small { color: var(--android-muted); font-size: 11px; }
@@ -1162,6 +1165,8 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .student-context .important-initial, .profile-avatar {
     background: #dbe8f9 url("dnevnik-native-avatar.png") center / cover no-repeat;
   }
+  .important-initial, .profile-avatar { overflow: hidden; }
+  [data-student-photo] { display: block; width: 100%; height: 100%; object-fit: cover; }
   .original-anonymous { width: 100%; height: 100%; border-radius: 50%; display: block;
     background: url("dnevnik-native-opossum.png") center / contain no-repeat; }
   .daybook-state[role="status"]::before {
@@ -1950,11 +1955,30 @@ function dayIllustration(day, done) {
 }
 const compactDate = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short" });
 
+function studentAvatar(kind) {
+  const avatar = data?.student?.avatarUrl;
+  let photo = "";
+  if (typeof avatar === "string" && avatar) {
+    try {
+      const url = new URL(avatar);
+      if (url.protocol === "https:" && !url.username && !url.password &&
+          (url.hostname === "dnevnik.ru" || url.hostname.endsWith(".dnevnik.ru") || url.hostname.endsWith(".csdnevnik.ru"))) {
+        photo = `<img src="${esc(url.href)}" alt="" referrerpolicy="no-referrer" data-student-photo>`;
+      }
+    } catch {}
+  }
+  return `<span class="${kind}" aria-hidden="true">${photo}</span>`;
+}
+
+document.addEventListener("error", (event) => {
+  if (event.target.matches?.("[data-student-photo]")) event.target.remove();
+}, true);
+
 function studentContext() {
   const name = data?.student?.name || config.name || "Дневник";
   const school = data?.student?.school;
   return `<div class="student-context"><div class="important-person">
-    <span class="important-initial" aria-hidden="true"></span>
+    ${studentAvatar("important-initial")}
     <div><b>${esc(name)}</b>${school ? `<small>${esc(school)}</small>` : ""}</div>
   </div></div>`;
 }
@@ -1973,7 +1997,7 @@ function dayScheduleCard(day, today, mins, done, daybook = false) {
     const on = isToday && !l.canceled && mins >= hhmm(l.start) && mins < hhmm(l.end);
     const key = keyOf(l), isDone = !!done[key], teacher = teacherShort(l.subject);
     const marks = l.marks.map((m, mi) => tapMark(date, li, mi, m, l.subject)).join("");
-    return `<article class="lesson ${l.canceled ? "off" : ""} ${on ? "now" : ""}">
+    return `<article class="lesson ${l.canceled ? "off" : ""} ${on ? "now" : ""}" data-lesson-card="${esc(`${date}|${li}`)}">
       <div class="lesson-head">
         <button type="button" class="t" data-open-lesson="${esc(`${date}|${li}`)}"><b>${esc(l.n)}. ${esc(l.subject)}</b>${on ? '<span class="now-tag">идёт сейчас</span>' : ""}
           <span>${esc(l.start)}–${esc(l.end)}${teacher ? ` · ${esc(teacher)}` : ""}${l.canceled ? " · отменён" : ""}</span>${l.theme ? `<span class="theme">${esc(l.theme)}</span>` : ""}</button>
@@ -2129,7 +2153,7 @@ function viewProfile() {
   const person = data?.student?.name || config.name || "Мой дневник";
   return [`<section class="profile-hero" aria-label="Профиль">
     <h1 class="visually-hidden">Профиль</h1>
-    <span class="profile-avatar" aria-hidden="true"></span>
+    ${studentAvatar("profile-avatar")}
     <h2>${esc(person)}</h2>
     ${data?.student?.school ? `<p>${esc(data.student.school)}</p>` : ""}
     </section>
@@ -3015,6 +3039,11 @@ document.addEventListener("click", (e) => {
   if (os) { openScreen({ t: "subject", name: os.dataset.openSubject }); return; }
   const ol = e.target.closest("[data-open-lesson]");
   if (ol) { openScreen({ t: "lesson", key: ol.dataset.openLesson }); return; }
+  const card = e.target.closest("[data-lesson-card]");
+  if (card && !e.target.closest("a, button, [role=button]")) {
+    openScreen({ t: "lesson", key: card.dataset.lessonCard });
+    return;
+  }
   if (e.target.closest("[data-bmode-toggle]")) { const sc = screens[screens.length - 1]; if (sc?.t === "board") { sc.mode = sc.mode === "class" ? "all" : "class"; renderScreen(); } return; }
   if (e.target.closest("[data-share]")) { shareScreen(); return; }
   const shareHomework = e.target.closest("[data-share-homework]");
