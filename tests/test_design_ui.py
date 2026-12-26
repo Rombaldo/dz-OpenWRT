@@ -47,7 +47,8 @@ class IconsAndArtTests(MarksUiBase):
 
     def test_subject_card_watermark_is_a_drawing_and_stays_out_of_the_way(self):
         page = self.open(tab="marks")
-        self.assertTrue(page.locator(".scard .wm svg.si").count() >= 1)
+        watermark = page.locator(".scard .wm .original-subject").first
+        self.assertIn("dnevnik-native-area-", watermark.evaluate("e => getComputedStyle(e).backgroundImage"))
         self.assertEqual(page.eval_on_selector(".scard .wm", "e => getComputedStyle(e).pointerEvents"), "none")
 
 

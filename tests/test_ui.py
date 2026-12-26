@@ -793,6 +793,7 @@ class UiSmokeTests(unittest.TestCase):
 
     def test_schedule_lesson_cards_open_and_share_homework_completion(self):
         page, errors = self.open_ctx(375, 812, touch=False)
+        page.emulate_media(reduced_motion="reduce")
         page.click('nav.tabs button[data-tab="plan"]')
         self.assertGreater(page.locator(".schedule-lessons > article.lesson").count(), 1)
         progress = page.locator("#schedule-focus progress")
@@ -912,7 +913,9 @@ class UiSmokeTests(unittest.TestCase):
             self.assertGreater(page.locator(".important-day").count(), 1)
             page.click('nav.tabs button[data-tab="profile"]')
             page.click("[data-profile-settings]")
-            self.assertEqual(page.inner_text('[data-set="theme"].on'), "Авто")
+            selected_theme = page.locator('[data-set="theme"][aria-pressed="true"]')
+            self.assertEqual(selected_theme.get_attribute("data-val"), "auto")
+            self.assertEqual(selected_theme.locator("strong").inner_text(), "Системная")
             self.assertEqual(page.inner_text('[data-set="scale"].on'), "Обычно")
             page.close()
             self.assertEqual(errors, [], junk)

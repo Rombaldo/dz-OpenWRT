@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Дневник">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon.png">
 <title>Мой дневник</title>
 <script>
@@ -1111,6 +1111,72 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .photo-controls button { min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; color: #fff; background: #444; }
   .photo-controls button:disabled { opacity: .4; }
 
+  /* Android resources from the installed client. */
+  .native-icon {
+    display: inline-block; flex: none; width: 1.15em; height: 1.15em; vertical-align: -.2em;
+    background: currentColor; mask: var(--native-icon) center / contain no-repeat;
+  }
+  .native-back { --native-icon: url("dnevnik-native-back.svg"); }
+  .native-next, .native-prev { --native-icon: url("dnevnik-native-chevron.svg"); }
+  .native-prev { rotate: 180deg; }
+  .native-close { --native-icon: url("dnevnik-native-close.svg"); }
+  .native-attachment { --native-icon: url("dnevnik-native-attachment.svg"); }
+  .native-calendar { --native-icon: url("dnevnik-grade-calendar.svg"); }
+  .native-retry { --native-icon: url("dnevnik-native-retry.svg"); }
+  .native-clock { --native-icon: url("dnevnik-native-clock.svg"); }
+  .native-warning { --native-icon: url("dnevnik-native-warning.svg"); }
+  .native-check { --native-icon: url("dnevnik-native-check.svg"); }
+  .native-home { --native-icon: url("dnevnik-ic_feed.png"); }
+  .important-schedule-head .native-icon, .scr-back .native-icon, .settings-native-header .native-icon { width: 24px; height: 24px; }
+  .important-schedule-head button, .scr-back, .mm-x { display: inline-grid; place-items: center; padding: 0; }
+  .schedule-day .lesson-head::after, .important-day .lesson-head::after {
+    width: 14px; height: 14px; border: 0; rotate: none; background: var(--original-blue);
+    mask: url("dnevnik-native-chevron.svg") center / contain no-repeat;
+  }
+  .dia, .dia.b {
+    clip-path: none; background: url("dnevnik-native-place-class.svg") center / 100% 100% no-repeat;
+  }
+  .dia.s { background: url("dnevnik-native-place-parallel.svg") center / 100% 100% no-repeat; }
+  .crown {
+    width: 18px; height: 17px; background: url("dnevnik-native-crown.svg") center / contain no-repeat;
+  }
+  .original-subject {
+    display: inline-block; width: 100%; height: 100%; min-width: 24px; min-height: 24px;
+    background: var(--subject-art, var(--subject-general)) center / contain no-repeat;
+    --subject-general: url("dnevnik-native-area-general.png");
+  }
+  .area-literature { --subject-art: url("dnevnik-native-area-literature.png"); }
+  .area-mathematics { --subject-art: url("dnevnik-native-area-mathematics.png"); }
+  .area-language { --subject-art: url("dnevnik-native-area-language.png"); }
+  .area-social { --subject-art: url("dnevnik-native-area-social.png"); }
+  .area-biology { --subject-art: url("dnevnik-native-area-biology.png"); }
+  .area-natural { --subject-art: url("dnevnik-native-area-natural.png"); }
+  .area-art { --subject-art: url("dnevnik-native-area-art.png"); }
+  .area-technology { --subject-art: url("dnevnik-native-area-technology.png"); }
+  .area-physical-culture { --subject-art: url("dnevnik-native-area-physical-culture.png"); }
+  .area-phylology { --subject-art: url("dnevnik-native-area-phylology.png"); }
+  .scard .wm:has(.original-subject) { opacity: .16; }
+  .mm-ic .original-subject { width: 64px; height: 64px; }
+  .mm-when .native-icon { margin-inline-end: 4px; }
+  .file .fic { width: 22px; height: 22px; color: var(--original-blue); }
+  .student-context .important-initial, .profile-avatar {
+    background: #dbe8f9 url("dnevnik-native-avatar.png") center / cover no-repeat;
+  }
+  .original-anonymous { width: 100%; height: 100%; border-radius: 50%; display: block;
+    background: url("dnevnik-native-opossum.png") center / contain no-repeat; }
+  .daybook-state[role="status"]::before {
+    content: ""; display: block; width: 56px; height: 56px; margin: 0 auto 12px;
+    background: url("dnevnik-native-load-error.svg") center / contain no-repeat;
+  }
+  .daybook-state:not(:has(button))::before { display: none; }
+  .setup > .hero-art {
+    background: url("dnevnik-native-login.png") center 35% / cover no-repeat;
+  }
+  .setup > .hero-art > * { visibility: hidden; }
+  :root[data-theme="dark"] .setup > .hero-art { background-image: url("dnevnik-native-login-night.png"); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .setup > .hero-art { background-image: url("dnevnik-native-login-night.png"); }
+  }
 </style>
 </head>
 <body>
@@ -1139,6 +1205,7 @@ window.__DATA__ = /*INLINE_DATA*/null;   // сервер подставляет 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];   // месяцы пишем полностью
+const nativeIcon = (name, extra = "") => `<i class="native-icon native-${name} ${extra}" aria-hidden="true"></i>`;
 const WD = { пн: "понедельник", вт: "вторник", ср: "среда", чт: "четверг", пт: "пятница", сб: "суббота", вс: "воскресенье" };
 
 // ---------- Рисунки: значки предметов и картинки дней (векторные, нарисованы для этой программы) ----------
@@ -1827,7 +1894,7 @@ function settingsView() {
   const canLogout = !window.__DATA__ && data?.status && !data.status.needLogin;
   const themes = [["light", "Светлая"], ["dark", "Темная"], ["auto", "Системная"]];
   return `<div class="settings"><div class="settings-native-header">
-    <button class="back" data-settings-close aria-label="Назад">←</button><h1>Настройки и темная тема</h1></div>
+    <button class="back" data-settings-close aria-label="Назад">${nativeIcon("back")}</button><h1>Настройки и темная тема</h1></div>
     <div class="set-hero">${schoolScene()}</div>
     <div class="set-card native-rating-switch">${setSwitch("showRating", "Показывать рейтинг")}</div>
     <h2 class="settings-theme-heading">Тема оформления</h2>
@@ -1887,7 +1954,7 @@ function studentContext() {
   const name = data?.student?.name || config.name || "Дневник";
   const school = data?.student?.school;
   return `<div class="student-context"><div class="important-person">
-    <span class="important-initial" aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</span>
+    <span class="important-initial" aria-hidden="true"></span>
     <div><b>${esc(name)}</b>${school ? `<small>${esc(school)}</small>` : ""}</div>
   </div></div>`;
 }
@@ -1933,10 +2000,10 @@ function fileChips(l, lessonKey = "") {
     if (f.url) {
       const preview = lessonKey && isImageFile(f) ? ` data-photo="${esc(lessonKey)}|${index}"` : "";
       return `<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer"${preview}>
-        <span class="fic">${f.ext === "pdf" ? "📄" : /^(jpe?g|png|gif|webp)$/.test(f.ext) ? "🖼️" : "📎"}</span>
+        ${nativeIcon("attachment", "fic")}
         <span class="fn">${esc(title)}</span><span class="fs">${fmtSize(f.size)} · открыть</span></a>`;
     }
-    return `<div class="file off"><span class="fic">📎</span><span class="fn">${esc(title)}</span>
+    return `<div class="file off">${nativeIcon("attachment", "fic")}<span class="fn">${esc(title)}</span>
       <span class="fs">ссылка недоступна, смотри на сайте</span></div>`;
   }).join("");
 }
@@ -2012,7 +2079,7 @@ function viewImportant() {
   const rankingRows = neighbours.map((row) => {
     const rank = row[R_K] || row[R_P];
     return `<span class="important-rank-row ${row[R_ME] ? "current" : ""}"><span class="important-place">${esc(rank)}</span>
-      <span class="important-rank-avatar" aria-hidden="true">${avatarOf(row[R_A])}</span>
+      <span class="important-rank-avatar" aria-hidden="true">${anonymousAvatar}</span>
       <strong>${esc(row[R_M])}</strong>
       ${row[R_D] ? `<span class="important-change ${downChange(row[R_D]) ? "down" : ""}">${esc(fmtChange(row[R_D]))}</span>` : ""}</span>`;
   }).join("");
@@ -2030,8 +2097,8 @@ function viewImportant() {
     ${ratingRows ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}</button>` : ""}</section>
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
-      <button type="button" data-important-step="-1" aria-label="Предыдущий день">‹</button>
-      <button type="button" data-important-step="1" aria-label="Следующий день">›</button>` : ""}</div>
+      <button type="button" data-important-step="-1" aria-label="Предыдущий день">${nativeIcon("prev")}</button>
+      <button type="button" data-important-step="1" aria-label="Следующий день">${nativeIcon("next")}</button>` : ""}</div>
       ${cards ? `<div class="important-days" tabindex="0" role="region" aria-label="Дни расписания">${cards}</div>` : '<p class="important-empty">Расписания пока нет.</p>'}</section>`, ""];
 }
 
@@ -2062,7 +2129,7 @@ function viewProfile() {
   const person = data?.student?.name || config.name || "Мой дневник";
   return [`<section class="profile-hero" aria-label="Профиль">
     <h1 class="visually-hidden">Профиль</h1>
-    <span class="profile-avatar" aria-hidden="true">${esc(person.slice(0, 1).toUpperCase())}</span>
+    <span class="profile-avatar" aria-hidden="true"></span>
     <h2>${esc(person)}</h2>
     ${data?.student?.school ? `<p>${esc(data.student.school)}</p>` : ""}
     </section>
@@ -2078,15 +2145,14 @@ function viewProfile() {
 
 // ---------- Рейтинг и подробности оценок: данные, которые Дневник.ру сам показывает ученику (роутер их не угадывает и закрытое подпиской не берёт) ----------
 const shortDate = (s) => { const d = parse(String(s).slice(0, 10)); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };       // месяцы пишем полностью, как везде
-const ANIMALS = ["🐻", "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🐰", "🦓", "🐨", "🐮", "🐷", "🦌", "🐙", "🐘", "🦝", "🦒", "🐹", "🐱", "🐶", "🦔", "🐺"];
-const avatarOf = (a) => (a ? ANIMALS[a % ANIMALS.length] : "🙂");
+const anonymousAvatar = '<i class="original-anonymous" aria-hidden="true"></i>';
 const ratingData = () => settings.showRating ? data?.rating || null : null;
 const ratingFor = (name) => (ratingData()?.subjects || []).find((x) => x.name === name) || null;
 const fmtChange = (c) => String(c || "").replace(/^([+-])/, "$1 ");
 const downChange = (c) => String(c || "").startsWith("-");
 const MOOD = { Good: "good", Average: "mid", Bad: "bad" };     // «mid», а не «avg»: класс .avg уже занят подписью среднего балла
 const mood = (m) => MOOD[m] || "good";
-const R_P = 0, R_C = 1, R_M = 2, R_D = 3, R_K = 4, R_ME = 5, R_A = 6;     // столбцы строки списка параллели
+const R_P = 0, R_C = 1, R_M = 2, R_D = 3, R_K = 4, R_ME = 5;     // столбцы строки списка параллели
 const myRow = (rows) => rows.find((r) => r[R_ME]) || null;
 function listFor(board, mode) {                                           // «class»: только свой класс по месту в классе; иначе вся параллель
   const me = myRow(board);
@@ -2119,8 +2185,8 @@ function classTone(idx, mine) {                                           // с�
 
 function boardRow(r, mode, myCls, classes, opt = {}) {
   const place = mode === "class" ? r[R_K] : r[R_P], mine = r[R_C] === myCls, name = classes[r[R_C]] || "", tone = classTone(r[R_C], myCls);
-  const badge = mode === "class" ? `<span class="dia sm">${place}</span>` : `<span class="dw"><span class="cir ${tone}">${place}</span>${place === 1 ? `<i class="crown">👑</i>` : ""}</span>`;
-  const who = r[R_ME] ? esc((data?.student?.name || "Я").slice(0, 1).toUpperCase()) : avatarOf(r[R_A]);
+  const badge = mode === "class" ? `<span class="dia sm">${place}</span>` : `<span class="dw"><span class="cir ${tone}">${place}</span>${place === 1 ? `<i class="crown" aria-hidden="true"></i>` : ""}</span>`;
+  const who = r[R_ME] ? esc((data?.student?.name || "Я").slice(0, 1).toUpperCase()) : anonymousAvatar;
   const chg = r[R_D] ? `<span class="dl ${downChange(r[R_D]) ? "neg" : "pos"} ${r[R_ME] ? "solid" : ""}">${esc(fmtChange(r[R_D]))}</span>` : "";
   const has = mode === "all" && r[R_K] && mine;
   const right = has ? `<span class="rk"><span class="dia sm">${r[R_K]}</span><small>место<br>в ${esc(name)}</small></span>` : (opt.reserve ? `<span class="rk ph"></span>` : "");
@@ -2226,7 +2292,7 @@ function clsScreen(sc) {
     ${st.length > 3 ? `<div class="note-calc">${st.slice(3).map((x) => `${x.place}. ${esc(classes[x.c] || "?")} · ${fmtAvg(x.avg)}`).join(" · ")}</div>` : ""}</div>`;
   if (me) {
     const mates = board.filter((x) => x[R_C] === myCls).sort((a, b) => (a[R_K] || 999) - (b[R_K] || 999));
-    const ava = (x) => `<div class="pav ${x[R_ME] ? "own" : ""}">${x[R_ME] ? esc((data?.student?.name || "Я").slice(0, 1)) : avatarOf(x[R_A])}</div>`;
+    const ava = (x) => `<div class="pav ${x[R_ME] ? "own" : ""}">${x[R_ME] ? esc((data?.student?.name || "Я").slice(0, 1)) : anonymousAvatar}</div>`;
     h += `<div class="scr-card"><div class="scr-card-h"><b>Топ учеников ${esc(classes[myCls] || "")}</b></div>${podium(mates.slice(0, 3).map((x) => Object.assign([...x], { label: x[R_M] })), ava)}</div>`;
     const ups = mates.filter((x) => x[R_D] && !downChange(x[R_D])).sort((a, b) => markNum(b[R_D]) - markNum(a[R_D])).slice(0, 3);
     if (ups.length) h += `<div class="scr-card"><div class="scr-card-h"><b>Топ изменений ср. балла</b></div>${ups.map((x) => boardRow(x, "class", myCls, classes)).join("")}</div>`;
@@ -2270,7 +2336,7 @@ window.addEventListener("popstate", () => {
   if (markKey && !st.m) { markKey = null; showMarkModal(); }               // «назад» на телефоне закрывает карточку оценки
   popScreens(st.scr || 0);
 });
-const scrTop = (title, sub = "") => `<div class="scr-top"><button class="scr-back" data-scr-back aria-label="Назад">‹</button><div class="scr-title"><h1>${esc(title)}</h1>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div>`;
+const scrTop = (title, sub = "") => `<div class="scr-top"><button class="scr-back" data-scr-back aria-label="Назад">${nativeIcon("back")}</button><div class="scr-title"><h1>${esc(title)}</h1>${sub ? `<small>${esc(sub)}</small>` : ""}</div></div>`;
 function renderScreen(anim = "") {
   const el = $("#screen"), sc = screens[screens.length - 1];
   document.body.classList.toggle("has-screen", !!sc);
@@ -2304,7 +2370,7 @@ function ratingScreen(sc) {
   return { html: h, theme: "blue" };
 }
 function subjectRow(x) {
-  return `<button class="srow" data-open-board="${esc(x.name)}" data-bmode="all"><span class="dw"><span class="dia sm s">${x.place}</span>${x.place === 1 ? `<i class="crown">👑</i>` : ""}</span>
+  return `<button class="srow" data-open-board="${esc(x.name)}" data-bmode="all"><span class="dw"><span class="dia sm s">${x.place}</span>${x.place === 1 ? `<i class="crown" aria-hidden="true"></i>` : ""}</span>
     <span class="sn">${esc(x.name)}</span><span class="sv">${esc(x.mark || "")}</span>
     ${x.change ? `<span class="dl ${downChange(x.change) ? "neg" : "pos"} solid">${esc(fmtChange(x.change))}</span>` : ""}<span class="chv">›</span></button>`;
 }
@@ -2345,15 +2411,26 @@ function chipsRow(list, limit = 10) {
   return `<div class="chips" data-mctx="subject:${esc(list[0]?.subject || "")}">${chips.join("")}</div>`;
 }
 const localAvg = (list) => { const n = numMarks(list); return n.length ? mean(n).toFixed(2).replace(".", ",") : ""; };
+const SUBJECT_AREAS = [
+  [/рус|лит|чтен/i, "literature"], [/матем|алгебр|геометр/i, "mathematics"],
+  [/англ|немец|франц|испан|иностр/i, "language"], [/род(ной|ная|\.)/i, "phylology"],
+  [/истор|обществ|географ/i, "social"], [/биолог|окр/i, "biology"], [/физика|хими|астрон/i, "natural"],
+  [/труд|технолог|информ|черч/i, "technology"], [/спорт|физкульт|физ-?ра/i, "physical-culture"], [/изо|музык|рисов/i, "art"],
+];
+function originalSubjectIcon(name) {
+  const area = SUBJECT_AREAS.find(([pattern]) => pattern.test(name))?.[1] || "general";
+  return `<span class="original-subject area-${area}" aria-hidden="true"></span>`;
+}
+
 function subjectCard(name, list) {
-  const rs = ratingFor(name), s = subj(name), avg = rs?.mark || localAvg(list), adv = adviceOf(rs);
+  const rs = ratingFor(name), avg = rs?.mark || localAvg(list), adv = adviceOf(rs);
   const tile = adv && adv.kind !== "ok";
   const chg = rs?.change ? `<span class="achg ${downChange(rs.change) ? "neg" : "pos"}">${downChange(rs.change) ? "↓" : "↑"} ${esc(rs.change.replace(/^[+-]/, ""))}</span>` : "";
   const right = tile
     ? `<div class="atile ${mood(rs.mood)}">${chg}<strong>${esc(avg)}</strong><small>Ср. балл</small><div class="aadv">${adv.short}</div><div class="alab">можно повысить</div></div>`
     : `<div class="avg2"><strong>${esc(avg)}</strong><small>Ср. балл</small></div>`;
   const bar = rs && (rs.classPlace || rs.place) ? `<div class="sbar">${rs.classPlace ? `<span class="dia sm">${rs.classPlace}</span><span class="sl">рейтинг<br>в классе</span>` : ""}${rs.place ? `<span class="dia sm s">${rs.place}</span><span class="sl">рейтинг<br>в параллели</span>` : ""}</div>` : "";
-  return `<div class="scard ${mood(rs?.mood)} tap" role="button" tabindex="0" data-open-subject="${esc(name)}" aria-label="${esc(name)}: подробности"><i class="wm" aria-hidden="true">${s.icon}</i>
+  return `<div class="scard ${mood(rs?.mood)} tap" role="button" tabindex="0" data-open-subject="${esc(name)}" aria-label="${esc(name)}: подробности"><i class="wm" aria-hidden="true">${originalSubjectIcon(name)}</i>
     <div class="sc-main"><div class="sc-left"><div class="sc-name">${esc(name)}</div>${chipsRow(list)}</div>${right}</div>${bar}</div>`;
 }
 function ratingPlaques(withPast = true) {
@@ -2474,7 +2551,7 @@ function markDetails(key) {
   if (info?.tr) trend = info.tr === "up" ? "↑" : info.tr === "down" ? "↓" : "";
   return { key, date, subject, mine, work: mark.work || "Оценка", value, num: Number(value.replace(",", ".")), trend, official: !!(info?.avg || official), mood: info?.mood || rs?.mood || "",
     posted: `Выставлено ${shortDate(when)} за урок ${shortDate(date)}`, classmates: info?.cm || [], pc: info?.pc ?? rs?.classPlace ?? 0, pp: info?.pp ?? rs?.place ?? 0,
-    theme: (lesson.theme || "").replace(/\s+/g, " ").trim(), teachers: teachersOf(subject).map((t) => t.name).filter(Boolean), icon: subj(subject).icon };
+    theme: (lesson.theme || "").replace(/\s+/g, " ").trim(), teachers: teachersOf(subject).map((t) => t.name).filter(Boolean), icon: originalSubjectIcon(subject) };
 }
 let markAnim = "";
 function openMark(key, el) {                        // открыть карточку оценки; «назад» на телефоне её закроет
@@ -2521,9 +2598,9 @@ function markModal() {
   const first = d.mine.split("/")[0];
   const mine = cm ? donut(d.mine, d.classmates) : `<span class="mm-big ${cls(first)}">${esc(d.mine)}</span>`;
   return `<div class="modal-back sheet ${markAnim ? "nofade" : ""}" data-modal-back><div class="modal markmodal ${markAnim}" role="dialog" aria-modal="true" aria-labelledby="mtitle">
-    <div class="mm-hero ${cls(first) || "m0"}"><div class="mm-when">📅 ${esc(d.posted)}</div><div class="mm-hrow"><div><h3 id="mtitle">${esc(d.subject)}</h3><div class="mm-sub">${esc(d.work)}</div></div>
+    <div class="mm-hero ${cls(first) || "m0"}"><div class="mm-when">${nativeIcon("calendar")}${esc(d.posted)}</div><div class="mm-hrow"><div><h3 id="mtitle">${esc(d.subject)}</h3><div class="mm-sub">${esc(d.work)}</div></div>
       <span class="mm-ic" aria-hidden="true">${d.icon}</span></div>
-      <button class="mm-x" data-mark-close aria-label="Закрыть">✕</button></div>
+      <button class="mm-x" data-mark-close aria-label="Закрыть">${nativeIcon("close")}</button></div>
     ${d.teachers.length ? `<div class="mm-line"><span class="k">Учитель:</span> ${esc(d.teachers.join(", "))}</div>` : ""}
     ${d.theme ? `<div class="mm-line"><span class="k">Тема урока:</span> <span class="mm-theme">${esc(d.theme)}</span></div>` : ""}
     <div class="mm-box ${cm ? "" : "one"}"><div><b>Ваша оценка</b>${mine}
@@ -2554,7 +2631,7 @@ const daysWord = (n) => `${n} ${plural(n, ["день", "дня", "дней"])}`;
 function missedDays(days) { return new Set((days || []).filter((d) => d.kind !== "late").map((d) => d.date)).size; }
 const lessonsAndDays = (lessons, days) => (days ? `${lessonsWord(lessons)} <span style="white-space:nowrap">(${daysWord(days)})</span>` : lessonsWord(lessons));
 const WDAY = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
-const ATT_ICON = { ill: "🤒", absent: "❗", late: "⏰" };
+const ATT_ICON = { ill: "warning", absent: "warning", late: "clock" };
 function lessonRanges(list) {
   const a = [...list].sort((x, y) => x - y), out = [];
   for (let i = 0; i < a.length; ) { let j = i; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j > i ? `${a[i]}–${a[j]}` : `${a[i]}`); i = j + 1; }
@@ -2596,7 +2673,7 @@ function attendanceCard(a, title = "Посещаемость", withDays = true, 
     : `<b>Пропущено ${lessonsAndDays(absent, missedDays(a.days))}</b>${parts.length ? `<br>${parts.join(", ")}` : ""}${late ? `<br>Опозданий: ${late}` : ""}<br>Всего уроков: ${Number(a.total) || 0}${schoolDaysLine(stats)}`;
   const days = withDays && (a.days || []).length ? `<details><summary>Показать дни (${a.days.length})</summary>${a.days.map((d) => {
     const dt = parse(d.date);
-    return `<div class="att-day"><span>${ATT_ICON[d.kind] || "•"}</span><b>${dt.getDate()} ${MONTHS[dt.getMonth()]}, ${WDAY[dt.getDay()]}</b>
+    return `<div class="att-day"><span>${nativeIcon(ATT_ICON[d.kind] || "warning")}</span><b>${dt.getDate()} ${MONTHS[dt.getMonth()]}, ${WDAY[dt.getDay()]}</b>
       <span>${esc(d.name)}${(d.lessons || []).length ? `, ${(d.lessons || []).length > 1 ? "уроки" : "урок"} ${esc(lessonRanges(d.lessons))}` : ""}</span></div>`; }).join("")}</details>` : "";
   return `<div class="card att ${absent || late ? "warn" : ""}"><div class="att-title">${esc(title)}</div>
     <div class="att-head"><div class="att-pct"><strong>${Number(a.percent) || 0}%</strong><span>на уроках</span></div><div class="att-text">${text}</div></div>${days}</div>`;
@@ -2674,15 +2751,15 @@ function dayInfoHtml(t, y) {
     body = ents.map((e) => {
       const items = e.items?.length ? e.items.map((i) => `<div>${esc(i.n)} урок: ${esc(i.subject)}</div>`).join("")
         : e.lessons?.length ? `<div>${e.lessons.length > 1 ? "уроки" : "урок"} ${esc(lessonRanges(e.lessons))}</div>` : "";
-      return `<div class="dp-row"><span>${ATT_ICON[e.kind] || "•"}</span><div><b>${esc(e.name)}</b><div class="dp-items">${items}</div></div></div>`;
+      return `<div class="dp-row"><span>${nativeIcon(ATT_ICON[e.kind] || "warning")}</span><div><b>${esc(e.name)}</b><div class="dp-items">${items}</div></div></div>`;
     }).join("");
   } else if (y.current) {
     const ls = schoolDayMap().get(attDay);
-    body = ls ? `<div class="dp-row"><span>${attDay <= todayIso() ? "✅" : "🗓"}</span><div><b>${attDay <= todayIso() ? "Был на всех уроках" : "Уроки ещё впереди"}</b>
+    body = ls ? `<div class="dp-row"><span>${nativeIcon(attDay <= todayIso() ? "check" : "calendar")}</span><div><b>${attDay <= todayIso() ? "Был на всех уроках" : "Уроки ещё впереди"}</b>
       <div class="dp-items">${ls.map((l) => `<div>${esc(l.n)} урок: ${esc(l.subject)}</div>`).join("")}</div></div></div>`
-      : `<div class="dp-row"><span>🏠</span><div><b>Выходной день или уроков не было</b></div></div>`;
+      : `<div class="dp-row"><span>${nativeIcon("home")}</span><div><b>Выходной день или уроков не было</b></div></div>`;
   } else {
-    body = `<div class="dp-row"><span>✅</span><div><b>Был на уроках</b></div></div>`;
+    body = `<div class="dp-row"><span>${nativeIcon("check")}</span><div><b>Был на уроках</b></div></div>`;
   }
   return `<div class="card dayinfo"><h3>${esc(title)}</h3>${body}</div>`;
 }
@@ -2692,7 +2769,7 @@ function attDaysList(t) {
   if (!days.length) return "";
   return `<h2>Дни с пропусками</h2><div class="card att-list">${days.map((d) => {
     const dt = parse(d.date), subjects = [...new Set((d.items || []).map((i) => i.subject))];
-    return `<div class="att-day"><span>${ATT_ICON[d.kind] || "•"}</span><b>${dt.getDate()} ${MONTHS[dt.getMonth()]}, ${WDAY[dt.getDay()]}</b>
+    return `<div class="att-day"><span>${nativeIcon(ATT_ICON[d.kind] || "warning")}</span><b>${dt.getDate()} ${MONTHS[dt.getMonth()]}, ${WDAY[dt.getDay()]}</b>
       <span><b>${esc(d.name)}${d.lessons?.length ? `, ${d.lessons.length > 1 ? "уроки" : "урок"} ${esc(lessonRanges(d.lessons))}` : ""}</b>${subjects.length ? esc(subjects.join(", ")) : ""}</span></div>`;
   }).join("")}</div>`;
 }
@@ -2816,7 +2893,7 @@ function viewPlan() {
     </section>`;
   }).join("");
   const placeholder = data?.status?.error ? `<div class="daybook-state" role="status"><strong>Ошибка загрузки</strong><p>Данные о расписании не загрузились</p>
-    <button type="button" data-daybook-retry>Повторить попытку</button></div>` :
+    <button type="button" data-daybook-retry>${nativeIcon("retry")} Повторить попытку</button></div>` :
     `<p class="daybook-state" role="status">${!data || data.status?.syncing ? "Загружаем расписание…" : "Расписания пока нет"}</p>`;
   return [`<div class="daybook-context">${studentContext()}</div>
     <div class="daybook-content"><button type="button" class="schedule-today" data-today hidden>К сегодняшнему дню</button>
