@@ -211,19 +211,43 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .nav .ttl small { display: block; font-weight: 500; color: var(--muted); font-size: 15px; }
   .nav .ttl .totoday { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--brand); background: var(--brand-soft); padding: 2px 10px; border-radius: 99px; }
   .schedule-lessons { display: grid; gap: 8px; }
-  body:has(.schedule-feed) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
-  body:has(.schedule-feed) > header { flex: none; }
+  body:has(.schedule-feed) { display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(56px + env(safe-area-inset-bottom)); background: var(--original-surface); }
+  body:has(.schedule-feed) > header { display: none; }
   #main:has(.schedule-feed), .grid:has(.schedule-feed), .grid > div:has(.schedule-feed) {
     display: flex; flex: 1; flex-direction: column; min-height: 0;
   }
-  #main:has(.schedule-feed) { width: 100%; }
-  #main:has(.schedule-feed) > .ver { margin: 6px 0 0; }
-  .schedule-tools { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .schedule-tools .seg { flex: 1 1 170px; min-width: 0; margin: 0; }
-  .schedule-tools > button { border: 0; border-radius: 12px; min-height: 44px; padding: 0 12px; background: var(--brand-soft); color: var(--brand); font-size: 15px; font-weight: 700; }
+  #main:has(.schedule-feed) { width: 100%; max-width: 720px; padding: 0; color: var(--original-text); font-family: "Дневник Roboto", Roboto, sans-serif; }
+  #main:has(.schedule-feed) > .ver { display: none; }
+  .daybook-context { flex: none; padding: calc(9px + env(safe-area-inset-top)) 16px 8px; background: linear-gradient(125deg,#3567df,#648cf0); color: white; }
+  .daybook-content { position: relative; display: flex; flex: 1; min-height: 0; flex-direction: column; }
+  .schedule-today { position: absolute; z-index: 1; inset: 12px auto auto 50%; translate: -50% 0; max-width: 96%; min-height: 40px;
+    padding: 0 16px; border: 0; border-radius: 20px; color: var(--original-blue); background: var(--original-surface); box-shadow: 0 2px 6px #0002; font-size: 14px; }
   .schedule-feed { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
-  .schedule-day { padding: 8px 0 18px; }
+  .daybook-state { padding: 48px 20px; text-align: center; color: var(--original-muted); }
+  .daybook-state button { border: 0; border-radius: 12px; min-height: 44px; padding: 0 16px; background: var(--original-blue); color: var(--original-surface); }
+  .schedule-day { margin: 0 18px 24px; padding: 16px 0 0; }
   .schedule-date { display: block; margin: 0 12px 8px; font-size: 20px; line-height: 1.25; }
+  .schedule-day .rel { color: #007aff; }
+  .daybook-progress { margin: 0 12px 12px; }
+  .daybook-progress-line { min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+  .daybook-progress-line span { color: var(--original-muted); }
+  .daybook-icon { display: inline-block; flex: none; width: 20px; height: 20px; background: center / contain no-repeat; }
+  .daybook-homework { background-image: url("dnevnik-daybook-homework.svg"); }
+  .daybook-checked { background-image: url("dnevnik-daybook-checked.svg"); }
+  .daybook-share { min-width: 44px; min-height: 44px; padding: 10px; border: 0; border-radius: 50%; background: transparent; }
+  .daybook-share .daybook-icon { display: block; background-image: url("dnevnik-daybook-share.svg"); }
+  .daybook-progress progress { display: block; width: 100%; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: var(--original-gray); color: #56b329; }
+  .daybook-progress progress::-webkit-progress-bar { background: var(--original-gray); }
+  .daybook-progress progress::-webkit-progress-value { background: linear-gradient(90deg,#a4d844,#56b329); }
+  .daybook-progress progress::-moz-progress-bar { background: linear-gradient(90deg,#a4d844,#56b329); }
+  .daybook-filter { align-self: center; display: flex; flex: none; margin: 4px 12px 12px; padding: 3px; border-radius: 20px; background: var(--original-gray); }
+  .daybook-filter button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 18px; background: none; color: var(--original-text); font-size: 14px; }
+  .daybook-filter button[aria-pressed="true"] { background: var(--original-blue); color: var(--original-surface); }
+  .schedule-day .lesson { border-color: var(--original-gray); background: var(--original-surface); box-shadow: 0 1px 3px #0001; }
+  .schedule-day .lesson .t span { color: var(--original-muted); }
+  .schedule-day .lesson .t .now-tag { color: white; }
+  .schedule-day .lesson .t b { font-size: 16px; }
+  .schedule-day .lesson .strip { margin-inline: 8px; }
   .schedule-summary { margin: 0 12px 4px; color: var(--muted); font-size: 15px; }
   .lesson { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
   .lesson-head { display: flex; align-items: flex-start; gap: 8px; }
@@ -624,6 +648,14 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   #screen:empty { display: none; }
   .scr { position: fixed; inset: 0; z-index: 50; overflow-y: auto; padding: 0 16px calc(44px + env(safe-area-inset-bottom)); color: #fff; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .scr.push { animation: scrIn .34s var(--ease); }
+  .scr-lesson.push { animation: daybookLessonIn .3s ease-out; }
+  .scr-lesson.scr-ghost { animation: daybookLessonOut .3s ease-in forwards; }
+  body:has(.scr-lesson.push) #main:has(.schedule-feed) { animation: daybookBackgroundOut .3s ease-out; }
+  body:has(.scr-lesson.scr-ghost) #main:has(.schedule-feed) { animation: daybookBackgroundIn .3s ease-out; }
+  @keyframes daybookLessonIn { from { transform: translateX(-100%); } to { transform: none; } }
+  @keyframes daybookLessonOut { to { transform: translateX(-100%); } }
+  @keyframes daybookBackgroundOut { to { transform: translateX(30%); } }
+  @keyframes daybookBackgroundIn { from { transform: translateX(30%); } to { transform: none; } }
   .scr-ghost { position: fixed; inset: 0; z-index: 55; pointer-events: none; animation: scrOut .26s ease-in forwards; overflow: hidden; }
   @keyframes scrIn { from { transform: translateX(36%); opacity: .4; } to { transform: none; opacity: 1; } }
   @keyframes scrOut { to { transform: translateX(70%); opacity: 0; } }
@@ -704,6 +736,11 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   .ls-hw span { flex: 1; } .ls-hw.done span { text-decoration: line-through; color: var(--muted); }
   .ls-hw .check { width: 44px; height: 44px; min-width: 44px; font-size: 22px; }
   .ls-hw .check.on { background: var(--ok); border-color: var(--ok); color: #fff; animation: pop .35s var(--ease); }
+  .scr.scr-lesson { background: var(--original-surface); color: var(--original-text); font-family: "Дневник Roboto", Roboto, sans-serif; }
+  .scr-lesson .scr-top { background: var(--original-surface); }
+  .scr-lesson .scr-back { box-shadow: none; background: transparent; color: var(--original-blue); }
+  .scr-lesson .ls-head { border-bottom: 1px solid var(--original-gray); }
+  .scr-lesson .ls-box { background: var(--original-surface); border: 1px solid var(--original-gray); box-shadow: none; }
   .ls-t { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 17px; }
   .ls-t i { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; }
 
@@ -1176,7 +1213,7 @@ async function finishLogout() {                      // второе подтв�
   if (!r.ok) { confirmError = r.message || "Не получилось."; return render(); }
   confirmStep = 0;
   try { localStorage.removeItem("cache"); localStorage.removeItem("done"); } catch {}      // на устройстве ничего от прежнего аккаунта не остаётся
-  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; screens = []; markKey = null;
+  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; screens = []; markKey = null;
   setupMsg = { ok: true, text: r.message || "Вы вышли из аккаунта." };
   data = null;
   await load();
@@ -1260,7 +1297,7 @@ function render() {
     }
   } else if (tab === "profile") {
     [body] = viewProfile();
-  } else if (!data || !data.days?.length) {
+  } else if (tab !== "plan" && !data?.days?.length) {
     body = `<div class="empty">${emptyArt("hourglass")}Данные ещё загружаются.<br>Подожди пару минут и нажми «Обновить».</div>`;
   } else {
     const [main, aside] = views[tab]();
@@ -1270,7 +1307,7 @@ function render() {
   // При обновлении данные могут добавить дни выше видимой области.
   const previousFeed = $(".schedule-feed");
   const scroll = previousFeed?.scrollTop ?? 0;
-  const previousDay = previousFeed && Array.from(previousFeed.children).reverse().find((day) => day.offsetTop <= scroll);
+  const previousDay = previousFeed && Array.from(previousFeed.querySelectorAll(".schedule-day")).reverse().find((day) => day.offsetTop <= scroll);
   const offset = scroll - (previousDay?.offsetTop ?? 0);
   $("#main").innerHTML = (showSetup && !setupWait ? "" : statusBanner()) + body + (data?.version ? `<div class="ver">Мой дневник · версия ${esc(data.version)}</div>` : "");
   bindImportantDays();
@@ -1279,6 +1316,8 @@ function render() {
     const day = previousDay && Array.from(feed.children).find((day) => day.dataset.date === previousDay.dataset.date);
     if (day) feed.scrollTop = day.offsetTop + offset;
     else scrollScheduleToToday();
+    updateScheduleToday(feed);
+    feed.addEventListener("scroll", () => updateScheduleToday(feed), { passive: true });
   }
   renderScreen();
   if (playIn) countUp($("#main"));
@@ -1562,7 +1601,7 @@ function settingsView() {
       ${setSeg("hwMode", [["feed", "Лентой"], ["pages", "По одному дню"]])}
       ${setSwitch("showPast", "Прошлые дни сразу открыты", "Только для ленты: над сегодняшним днём видны прошлые.")}</div>
     <div class="set-card"><h2>Расписание</h2>
-      ${setSwitch("teachers", "Учителя рядом с уроками", "Фамилия и инициалы под названием урока.")}</div>
+      ${setSwitch("teachers", "Учителя рядом с уроками", "Фамилия и инициалы под названием урока.")}${Object.values(data?.teachers || {}).some((entries) => entries.length) ? '<button class="setbtn" type="button" data-pview="teachers">Учителя</button>' : ""}</div>
     <div class="set-card"><h2>Что открывать при запуске</h2>${setSeg("startTab", [["hw", "Важное"], ["plan", "Дневник"], ["marks", "Оценки"], ["homework", "Домашка"]])}</div>
     <div class="set-card"><h2>Порядок</h2>
       <button class="setbtn ${askClearDone ? "asked" : ""}" data-clear-done>${askClearDone ? "Точно снять все отметки? Нажмите ещё раз" : "Снять все отметки «сделано»"}</button>
@@ -1591,12 +1630,20 @@ function allMarks() {
     out.push({ key: markKeyOf(d.date, li, mi), date: d.date, subject: l.subject, value: String(m.value ?? "").trim(), work: m.work, created: m.created || d.date })));
   return out.sort((a, b) => (b.created > a.created ? 1 : -1));
 }
-function dayScheduleCard(day, today, mins, done) {
+function dayScheduleCard(day, today, mins, done, daybook = false) {
   const { date } = day, isToday = date === today;
-  const homeworkCount = day.lessons.filter(hasHw).length;
-  return `<div class="schedule-lessons"><p class="schedule-summary">${homeworkCount ? `${homeworkCount} ${plural(homeworkCount, ["задание", "задания", "заданий"])}` : "Нет заданий"}</p>${day.lessons.map((l, li) => {
+  const keyOf = (lesson) => `${date}|${lesson.subject}|${lesson.n}`;
+  const homework = day.lessons.filter(hasHw), total = homework.length;
+  const completed = homework.filter((lesson) => done[keyOf(lesson)]).length;
+  const summary = daybook ? `<div class="daybook-progress"><div class="daybook-progress-line">${total ? `
+      <i class="daybook-icon ${completed === total ? "daybook-checked" : "daybook-homework"}" aria-hidden="true"></i><strong>${completed}/${total}</strong><span>${isToday ? "ДЗ на сегодня" : "ДЗ на день"}</span>
+      <button type="button" class="daybook-share" data-share-homework="${esc(date)}" aria-label="Поделиться домашним заданием"><i class="daybook-icon" aria-hidden="true"></i></button>` : `<span>${day.lessons.length ? "Нет заданий" : "Нет уроков"}</span>`}</div>
+      ${total ? `<progress value="${completed}" max="${total}" aria-label="Выполнено домашних заданий"></progress>` : ""}</div>` :
+    `<p class="schedule-summary">${total ? `${total} ${plural(total, ["задание", "задания", "заданий"])}` : "Нет заданий"}</p>`;
+  return `<div class="schedule-lessons">${summary}${day.lessons.map((l, li) => {
+    if (daybook && planHomeworkOnly && !hasHw(l)) return "";
     const on = isToday && !l.canceled && mins >= hhmm(l.start) && mins < hhmm(l.end);
-    const key = `${date}|${l.subject}|${l.n}`, isDone = !!done[key], teacher = teacherShort(l.subject);
+    const key = keyOf(l), isDone = !!done[key], teacher = teacherShort(l.subject);
     const marks = l.marks.map((m, mi) => tapMark(date, li, mi, m, l.subject)).join("");
     return `<article class="lesson ${l.canceled ? "off" : ""} ${on ? "now" : ""}">
       <div class="lesson-head">
@@ -2081,7 +2128,7 @@ function lessonScreen(sc) {
   const dt = parse(date), done = store.get("done", {}), dk = `${date}|${l.subject}|${l.n}`, isDone = !!done[dk];
   const teachers = teachersOf(l.subject).map((t) => t.name).filter(Boolean);
   const hw = !noHw(l.homework) ? l.homework : "";
-  return { theme: "light", html: scrTop(l.subject) + `<div class="ls-head"><small>${dt.getDate()} ${MONTHS[dt.getMonth()].toUpperCase()}, ${(WD[day.weekday] || "").toUpperCase()}<br>${esc(l.start)}–${esc(l.end)}</small>
+  return { theme: "light", html: scrTop("Описание урока") + `<div class="ls-head"><small>${dt.getDate()} ${MONTHS[dt.getMonth()].toUpperCase()}, ${(WD[day.weekday] || "").toUpperCase()}<br>${esc(l.start)}–${esc(l.end)}</small>
       <div class="ls-n">${esc(l.n)} УРОК</div><h2>${esc(l.subject)}</h2><div class="ls-theme">${esc(l.theme || "Тема урока пока не указана")}</div></div>
     ${l.marks.length ? `<h3 class="ls-h">Отметки</h3><div class="ls-box">${l.marks.map((m, mi) => `<div class="ls-mark">${tapMark(date, Number(li), mi, m, l.subject)}<span>${esc(m.work || "")}</span></div>`).join("")}</div>` : ""}
     ${hw || (l.files || []).length ? `<h3 class="ls-h">Домашнее задание к уроку</h3><div class="ls-box"><div class="ls-hw ${isDone ? "done" : ""}"><span>${esc(hw)}</span>
@@ -2433,7 +2480,7 @@ function viewMarks() {
 
 // ---------- Расписание ----------
 // ---------- Учителя ----------
-let planView = "days";
+let planView = "days", planHomeworkOnly = false;
 const teachersOf = (subject) => data?.teachers?.[subject] || [];
 const teacherShort = (subject) => (settings.teachers ? teachersOf(subject).map((t) => t.short || t.name).join(", ") : "");
 function viewTeachers() {
@@ -2447,23 +2494,37 @@ function viewTeachers() {
 }
 
 function viewPlan() {
-  const hasTeachers = Object.values(data.teachers || {}).some((t) => t.length);
-  const ptabs = hasTeachers ? seg([["days", "Расписание"], ["teachers", "Учителя"]], planView, "data-pview") : "";
-  if (hasTeachers && planView === "teachers") return [ptabs + viewTeachers(), ""];
-  const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
-  if (!days.length) return [ptabs + `<div class="empty">${emptyArt("calendar")}Расписания пока нет.</div>`, ""];
+  const hasTeachers = Object.values(data?.teachers || {}).some((t) => t.length);
+  if (hasTeachers && planView === "teachers") return [`<div class="settings"><button class="back" type="button" data-pview="days">‹ Дневник</button><h1>Учителя</h1>${viewTeachers()}</div>`, ""];
+  const days = [...(data?.days || [])].sort((a, b) => a.date.localeCompare(b.date));
   const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
   const focus = days.find((day) => day.date >= today) ?? days[days.length - 1];
   const done = store.get("done", {});
+  const person = data?.student?.name || config.name || "Дневник";
+  const dateFormat = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "2-digit", month: "short" });
   const sections = days.map((day) => {
     const date = esc(day.date), heading = `schedule-date-${date}`;
     return `<section class="schedule-day" data-date="${date}" aria-labelledby="${heading}"${day === focus ? ' id="schedule-focus"' : ""}>
-      <h2 class="schedule-date" id="${heading}"><time datetime="${date}">${esc(dayName(day.date))}</time>, ${esc(WD[day.weekday] ?? day.weekday)}${day.date === today ? ' <span class="rel">Сегодня</span>' : ""}</h2>
-      ${dayScheduleCard(day, today, mins, done)}
+      <h2 class="schedule-date" id="${heading}"><time datetime="${date}">${esc(dateFormat.format(parse(day.date)))}</time>${day.date === today ? ' <span class="rel">Сегодня</span>' : ""}</h2>
+      ${dayScheduleCard(day, today, mins, done, true)}
     </section>`;
   }).join("");
-  return [`<div class="schedule-tools">${ptabs}<button type="button" data-today>К сегодня</button></div>
-    <div class="schedule-feed" role="region" aria-label="Расписание по дням" tabindex="0">${sections}</div>`, ""];
+  const placeholder = data?.status?.error ? `<div class="daybook-state" role="status"><strong>Ошибка загрузки</strong><p>Данные о расписании не загрузились</p>
+    <button type="button" data-daybook-retry>Повторить попытку</button></div>` :
+    `<p class="daybook-state" role="status">${!data || data.status?.syncing ? "Загружаем расписание…" : "Расписания пока нет"}</p>`;
+  return [`<div class="daybook-context"><div class="important-person"><span class="important-initial" aria-hidden="true">${esc(person.slice(0, 1).toUpperCase())}</span><b>${esc(person)}</b></div></div>
+    <div class="daybook-content"><button type="button" class="schedule-today" data-today hidden>К сегодняшнему дню</button>
+      <div class="schedule-feed" role="region" aria-label="Расписание по дням" tabindex="0">${sections || placeholder}</div>
+      ${sections ? `<div class="daybook-filter" role="group" aria-label="Фильтр уроков">
+        <button type="button" data-plan-filter="all" aria-pressed="${!planHomeworkOnly}">Все</button>
+        <button type="button" data-plan-filter="homework" aria-pressed="${planHomeworkOnly}">Только ДЗ</button></div>` : ""}</div>`, ""];
+}
+
+function updateScheduleToday(feed) {
+  const day = $("#schedule-focus"), button = $(".schedule-today");
+  if (!day) return;
+  const y = day.offsetTop - feed.scrollTop;
+  button.hidden = y > -24 && y < feed.clientHeight - 36;
 }
 
 function scrollScheduleToToday(animate = false) {
@@ -2548,6 +2609,19 @@ document.addEventListener("click", (e) => {
   if (ol) { openScreen({ t: "lesson", key: ol.dataset.openLesson }); return; }
   if (e.target.closest("[data-bmode-toggle]")) { const sc = screens[screens.length - 1]; if (sc?.t === "board") { sc.mode = sc.mode === "class" ? "all" : "class"; renderScreen(); } return; }
   if (e.target.closest("[data-share]")) { shareScreen(); return; }
+  const shareHomework = e.target.closest("[data-share-homework]");
+  if (shareHomework) {
+    const day = data.days.find((entry) => entry.date === shareHomework.dataset.shareHomework);
+    if (!day) return;
+    const assignments = day.lessons.filter(hasHw).map((lesson) => {
+      const files = (lesson.files || []).map((file) => file.url || `${file.name}.${file.ext}`);
+      return [lesson.subject, noHw(lesson.homework) ? "" : lesson.homework, ...files].filter(Boolean).join("\n");
+    });
+    const text = [`Домашнее задание · ${dayName(day.date)}`, ...assignments].join("\n\n");
+    if (navigator.share) navigator.share({ text }).catch((error) => { if (error.name !== "AbortError") copyText(text, "Задания скопированы"); });
+    else copyText(text, "Задания скопированы");
+    return;
+  }
   const ld = e.target.closest("[data-lesson-done]");
   if (ld) { const done = store.get("done", {}), k = ld.dataset.lessonDone; done[k] ? delete done[k] : (done[k] = 1); store.set("done", done); renderScreen(); render(); return; }
   const ch = e.target.closest("[data-copy-hw]");
@@ -2562,6 +2636,7 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-settings-close]")) { showSettings = false; render(); window.scrollTo(0, 0); return; }
   if (e.target.closest("[data-profile-settings]")) { $("#gear").click(); return; }
+  if (e.target.closest("[data-daybook-retry]")) { $("#refresh").click(); return; }
   if (e.target.closest("[data-open-homework]")) { tab = "homework"; showSettings = false; render(); window.scrollTo(0, 0); return; }
   const importantStep = e.target.closest("[data-important-step]");
   if (importantStep) {
@@ -2606,7 +2681,9 @@ document.addEventListener("click", (e) => {
   const at = e.target.closest("[data-aterm]");
   if (at) { const y = (data.years || [])[yearIdx]; if (y) attTerm[y.label] = at.dataset.aterm; attDay = null; render(); return; }
   const pv = e.target.closest("[data-pview]");
-  if (pv) { planView = pv.dataset.pview; render(); return; }
+  if (pv) { tab = "plan"; planView = pv.dataset.pview; showSettings = false; render(); window.scrollTo(0, 0); return; }
+  const filter = e.target.closest("[data-plan-filter]");
+  if (filter) { planHomeworkOnly = filter.dataset.planFilter === "homework"; render(); return; }
   const yb = e.target.closest("[data-year]");
   if (yb) { yearIdx += Number(yb.dataset.year); attDay = null; render(); return; }
   const tb = e.target.closest("[data-term]");
@@ -2615,6 +2692,7 @@ document.addEventListener("click", (e) => {
   if (tabBtn) {
     const order = ["hw", "plan", "marks", "profile"], from = order.indexOf(tab);
     const entering = tab !== tabBtn.dataset.tab || showSettings;
+    if (tabBtn.dataset.tab === "plan") planView = "days";
     enterAnim = entering; tab = tabBtn.dataset.tab; showSettings = false; askClearDone = false; render(); window.scrollTo(0, 0);
     if (entering) { const m = $("#main"); m.classList.remove("slide-l", "slide-r"); void m.offsetWidth; m.classList.add(order.indexOf(tab) >= from ? "slide-r" : "slide-l"); }
     return;

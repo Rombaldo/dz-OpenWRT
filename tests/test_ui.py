@@ -46,7 +46,7 @@ class UiSmokeTests(unittest.TestCase):
     def check_tabs(self, width, height):
         page, errors = self.open(width, height)
         self.assertIn("Тест", page.inner_text("#hello"))   # имя из demo-настроек
-        for tab, needle in [("hw", "Расписание"), ("marks", "Ср. балл"), ("plan", "Расписание"), ("profile", "Профиль")]:
+        for tab, needle in [("hw", "Расписание"), ("marks", "Ср. балл"), ("plan", "Только ДЗ"), ("profile", "Профиль")]:
             page.click(f'nav.tabs button[data-tab="{tab}"]')
             page.wait_for_timeout(150)
             text = page.inner_text("#main")
@@ -108,7 +108,7 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(feed.evaluate("e => e.scrollTop"), other_day)
         page.evaluate("render()")
         self.assertEqual(feed.evaluate("e => e.scrollTop"), other_day)
-        page.get_by_role("button", name="К сегодня").click()
+        page.get_by_role("button", name="К сегодняшнему дню").click()
         self.assertEqual(feed.evaluate("e => e.scrollTop"), initial)
         self.assertEqual(page.evaluate("window.scrollY"), 0)
         page.close()
@@ -157,6 +157,8 @@ class UiSmokeTests(unittest.TestCase):
             page.wait_for_timeout(150)
             page.hover("body")
             if tab == "plan":
+                page.click('nav.tabs button[data-tab="profile"]')
+                page.click("[data-profile-settings]")
                 page.click('[data-pview="teachers"]')
                 page.click('[data-pview="days"]')
             if tab == "marks":
@@ -666,8 +668,8 @@ class UiSmokeTests(unittest.TestCase):
     def test_teachers_screen_lists_subjects_with_full_names_and_roles(self):
         page, errors = self.open(375, 812)
         page.click('nav.tabs button[data-tab="plan"]')
-        labels = page.eval_on_selector_all(".seg button", "els => els.map(e => e.innerText)")
-        self.assertEqual(labels, ["Расписание", "Учителя"])
+        page.click('nav.tabs button[data-tab="profile"]')
+        page.click("[data-profile-settings]")
         page.click('[data-pview="teachers"]')
         text = page.inner_text(".teacher-row >> nth=0") + page.inner_text("#main")
         self.assertIn("Иванова Мария Петровна", text)
@@ -688,6 +690,18 @@ class UiSmokeTests(unittest.TestCase):
         page.click('nav.tabs button[data-tab="plan"]')
         self.assertIsNone(page.query_selector('[data-pview]'))
         self.assertNotIn("Иванова", page.inner_text("#main"))
+        self.assertEqual(errors, [])
+
+    def test_daybook_error_offers_to_refresh(self):
+        data = {"days": [], "status": {"needLogin": False, "error": "Сбой обновления"}}
+        page, errors = self.mocked(data)
+        page.route("**/cgi-bin/refresh", lambda route: route.fulfill(json={"ok": True}))
+        page.click('nav.tabs button[data-tab="plan"]')
+        self.assertIn("Данные о расписании не загрузились", page.locator(".daybook-state").inner_text())
+        with page.expect_request("**/cgi-bin/refresh") as refresh:
+            page.get_by_role("button", name="Повторить попытку").click()
+        self.assertEqual(refresh.value.method, "POST")
+        page.close()
         self.assertEqual(errors, [])
 
     def test_attachment_link_and_lesson_details(self):
@@ -781,16 +795,24 @@ class UiSmokeTests(unittest.TestCase):
         page, errors = self.open_ctx(375, 812, touch=False)
         page.click('nav.tabs button[data-tab="plan"]')
         self.assertGreater(page.locator(".schedule-lessons > article.lesson").count(), 1)
-        self.assertRegex(page.inner_text("#schedule-focus .schedule-summary"), r"^\d+ задан")
+        progress = page.locator("#schedule-focus progress")
+        self.assertGreater(int(progress.get_attribute("max")), 0)
+        page.evaluate("Object.defineProperty(navigator, 'share', {configurable: true, value: ({text}) => { window.sharedHomework = text; return Promise.resolve(); }});")
+        page.locator('#schedule-focus [data-share-homework]').click()
+        self.assertIn("Домашнее задание", page.evaluate("window.sharedHomework"))
+        page.get_by_role("button", name="Только ДЗ").click()
+        self.assertEqual(page.locator("#schedule-focus .lesson").count(), int(progress.get_attribute("max")))
         lesson = page.locator("#schedule-focus .lesson", has=page.locator(".strip .text")).first
         toggle = lesson.get_by_role("button", name="Домашнее задание выполнено")
         self.assertEqual(toggle.get_attribute("aria-pressed"), "false")
         toggle.click()
         self.assertEqual(toggle.get_attribute("aria-pressed"), "true")
+        self.assertEqual(progress.get_attribute("value"), "1")
         lesson.locator("[data-open-lesson]").click()
         page.wait_for_selector(".ls-hw.done")
         page.go_back()
-        page.click("#gear")
+        page.click('nav.tabs button[data-tab="profile"]')
+        page.click("[data-profile-settings]")
         page.click("[data-open-homework]")
         self.assertGreater(page.locator(".lesson2 .strip.done").count(), 0)
         page.close()
@@ -816,7 +838,8 @@ class UiSmokeTests(unittest.TestCase):
         page.click('nav.tabs button[data-tab="plan"]')
         self.assertIsNotNone(page.query_selector(".schedule-feed"))
         self.assertIsNone(page.query_selector(".nav"))
-        page.click("#gear"); page.click("[data-open-homework]"); self.assertEqual(title(), first)
+        page.click('nav.tabs button[data-tab="profile"]'); page.click("[data-profile-settings]")
+        page.click("[data-open-homework]"); self.assertEqual(title(), first)
         page.click("#gear"); page.click('[data-flip="swipe"]'); page.click("[data-settings-close]")
         self.swipe(page, -120)
         self.assertEqual(title(), first)                                                      # выключили свайпы: не листает
@@ -849,8 +872,11 @@ class UiSmokeTests(unittest.TestCase):
         page, errors = self.open_ctx()
         page.click('nav.tabs button[data-tab="plan"]')
         self.assertIn("Иванова М. П.", page.inner_text("#main"))
-        page.click("#gear"); page.click('[data-flip="teachers"]'); page.click("[data-settings-close]")
+        page.click('nav.tabs button[data-tab="profile"]'); page.click("[data-profile-settings]")
+        page.click('[data-flip="teachers"]'); page.click("[data-settings-close]")
+        page.click('nav.tabs button[data-tab="plan"]')
         self.assertNotIn("Иванова М. П.", page.inner_text("#main"))
+        page.click('nav.tabs button[data-tab="profile"]'); page.click("[data-profile-settings]")
         page.click('[data-pview="teachers"]')
         self.assertIn("Иванова Мария Петровна", page.inner_text("#main"))                     # экран «Учителя» остаётся
         self.assertEqual(errors, [])
@@ -922,22 +948,20 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.nav .ttl .rel')).color"), feed)
         self.assertIn("Сегодня", page.inner_text(".nav .ttl .rel"))
         page.click('nav.tabs button[data-tab="plan"]')
-        self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('#schedule-focus .rel')).color"), feed)
+        self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('#schedule-focus .rel')).color"), "rgb(0, 122, 255)")
         self.assertEqual(errors, [])
 
-    def test_header_is_compact_and_the_top_of_every_screen_is_the_same(self):
+    def test_daybook_places_its_context_above_the_scroll_region(self):
         for w, h in ((375, 812), (1280, 800)):
             page, errors = self.open_ctx(w, h, touch=False)
-            self.assertLess(page.evaluate("document.querySelector('header').getBoundingClientRect().height"), 100 if w < 700 else 80)
-            tops = {}
-            for tab in ("marks", "plan"):
-                page.click(f'nav.tabs button[data-tab="{tab}"]')
-                page.wait_for_function("() => !document.getAnimations().some((a) => a.playState === 'running' && ['rise', 'slideR', 'slideL'].includes(a.animationName))")   # карточки въезжают, страница уезжает вбок: меряем, когда всё встало на место
-                tops[tab] = page.evaluate("document.querySelector('main .grid > div > :first-child').getBoundingClientRect().top - document.querySelector('header').getBoundingClientRect().bottom")
-            self.assertEqual(len({round(v) for v in tops.values()}), 1, f"верх экранов разный на {w}px: {tops}")
-            self.assertGreaterEqual(min(tops.values()), 8)
-            page.close()
+            page.emulate_media(reduced_motion="reduce")
+            page.click('nav.tabs button[data-tab="plan"]')
+            self.assertFalse(page.locator("header").is_visible())
+            context = page.locator(".daybook-context").bounding_box()
+            feed = page.locator(".schedule-feed").bounding_box()
+            self.assertLessEqual(context["y"] + context["height"], feed["y"] + 1)
             self.assertEqual(errors, [])
+            page.close()
 
     def test_missed_days_are_written_next_to_missed_lessons(self):
         page, errors = self.open_years()
@@ -973,7 +997,8 @@ class UiSmokeTests(unittest.TestCase):
         self.assertRegex(page.inner_text(".dtitle"), r"^[а-я]{6,11}, \d{1,2} [а-я]{3,8}")        # «четверг, 12 ноября», не «чт, 12 нояб.»
         self.assertRegex(page.inner_text("#updated"), r"Обновлено (сегодня|вчера|\d{1,2} [а-я]{3,8}) в")
         page.click('nav.tabs button[data-tab="plan"]')
-        self.assertNotRegex(page.inner_text("#schedule-focus .schedule-date time"), r"\.")
+        date_text = page.inner_text("#schedule-focus .schedule-date time")
+        self.assertRegex(date_text, r"^[а-я]{2}, \d{2} [а-я]+\.?$")
         page.click('nav.tabs button[data-tab="hw"]')
         self.assertNotIn(".", page.inner_text(".rtile2 small").split(",")[1])                    # «за 13 ноября», не «за 13 нояб.»
         self.assertEqual(errors, [])
