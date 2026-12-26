@@ -185,7 +185,8 @@ class RatingUiTests(MarksUiBase):
 
     def test_font_size_has_a_smaller_choice(self):
         page = self.open()
-        page.click("#gear")
+        page.click('nav.tabs button[data-tab="profile"]')
+        page.click("[data-profile-settings]")
         labels = page.eval_on_selector_all('[data-set="scale"]', "e => e.map(x => x.textContent)")
         self.assertEqual(labels, ["Мини", "Мелко", "Обычно", "Крупно", "Очень"])
         page.click('[data-set="scale"][data-val="0.8"]')

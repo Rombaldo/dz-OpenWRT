@@ -883,6 +883,234 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     .brow .rk small { display: none; } .rk { width: 28px; } .rk-note { display: flex; }
     .brow .rk .dia.sm { min-width: 26px; height: 26px; font-size: 12px; }
   }
+  /* Android resources and layout shared by the four main screens. */
+  .android-screen, .scr, .markmodal { font-family: "Дневник Roboto", Roboto, sans-serif; }
+  .android-screen {
+    --android-gradient: linear-gradient(148deg, #3463d8, #7899f2 79%, #a4b9f4);
+    --android-panel: #e9f0f4;
+    --android-muted: #91a5bf;
+    --android-lesson-strip: #e4effd;
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+  :root[data-theme="dark"] .android-screen {
+    --android-gradient: linear-gradient(148deg, #203e80, #405f9a);
+    --android-panel: #191f29;
+    --android-lesson-strip: #253751;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .android-screen {
+      --android-gradient: linear-gradient(148deg, #203e80, #405f9a);
+      --android-panel: #191f29;
+      --android-lesson-strip: #253751;
+    }
+  }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .android-grades > header, .android-profile > header { display: none; }
+  .android-grades #main, .android-profile #main { max-width: 720px; padding: 0; color: var(--original-text); }
+  .android-grades, .android-profile { min-height: 100dvh; background: var(--android-panel); }
+  .android-screen #main > .ver { display: none; }
+  .android-screen nav.tabs button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 5px; padding: 0 2px; min-height: 56px; font-size: 12px; font-weight: 700;
+  }
+  .android-screen nav.tabs button .e { width: 26px; height: 26px; }
+  .android-screen nav.tabs button:not(.on) .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .android-screen nav.tabs .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .student-context { padding: calc(12px + env(safe-area-inset-top)) 16px 4px; }
+  .student-context .important-person {
+    width: min(45%, 215px); min-width: 132px; min-height: 44px; padding: 4px 8px;
+    color: var(--original-text); background: var(--original-surface); border-radius: 8px;
+  }
+  .student-context .important-initial { width: 28px; height: 28px; background: #e5edfc; }
+  .student-context .important-person > div { min-width: 0; }
+  .student-context b, .student-context small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .student-context small { color: var(--android-muted); font-size: 11px; }
+  .important-screen #main, .android-grades #main:has(.grades-body), #main:has(.schedule-feed) {
+    background: var(--android-gradient);
+  }
+  .important-hero { padding: 20px 16px 0; background: none; }
+  .important-hero:empty { padding: 0; }
+  .important-rating {
+    width: min(100%, 356px); margin: 0; padding: 7px 12px; gap: 1px; border-radius: 0 0 12px 12px;
+    background: #2747a995; color: #fff;
+  }
+  .important-rating .important-rank-row {
+    min-height: 33px; border: 1px solid transparent; border-radius: 99px; display: flex;
+    align-items: center; gap: 8px; padding: 3px 6px; white-space: nowrap;
+  }
+  .important-rank-row.current { border-color: #fff; }
+  .important-rank-row .important-place {
+    display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1d3784;
+  }
+  .important-rank-row .important-rank-avatar {
+    display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #dce8f9;
+  }
+  .important-rank-row strong { font-size: 15px; }
+  .important-rank-row .important-change {
+    padding: 2px 6px; border-radius: 99px; font-size: 11px; font-weight: 700; background: #57a820;
+  }
+  .important-rank-row .important-change.down { background: #cf0024; }
+  .important-marks { padding-top: 14px; background: none; }
+  .important-marks .strip-h { font-size: 17px; margin-bottom: 9px; }
+  .important-marks .rtile2 {
+    flex-basis: 100px; height: 100px; border-radius: 12px; padding: 13px 8px 8px;
+    background: #2849aeaa; border: 0; box-shadow: none; color: #fff;
+  }
+  .important-marks .rtile2:first-child { background: var(--original-surface); color: var(--original-text); }
+  .important-marks .rtile2 small { color: inherit; letter-spacing: 0; }
+  .important-marks .rtile2 .mark { border-radius: 6px; }
+  .important-schedule { margin-top: 12px; border-radius: 20px 20px 0 0; background: var(--android-panel); }
+  .important-schedule-head { min-height: 64px; }
+  .important-schedule-head h2 { font-size: 19px; }
+  .important-schedule-head button { color: var(--original-blue); background: transparent; font-size: 30px; }
+  .important-days { gap: 12px; padding-top: 1px; align-items: flex-start; }
+  .important-day, .schedule-day {
+    position: relative; border-radius: 20px; background: var(--original-surface)
+      var(--day-art, none) right top / min(36%, 154px) auto no-repeat; box-shadow: 0 3px 9px #10235032;
+    padding: 18px 12px 12px;
+  }
+  [data-art="sunday"] { --day-art: url("dnevnik-day-sunday.svg"); }
+  [data-art="monday"] { --day-art: url("dnevnik-day-monday.svg"); }
+  [data-art="tuesday"] { --day-art: url("dnevnik-day-tuesday.svg"); }
+  [data-art="wednesday"] { --day-art: url("dnevnik-day-wednesday.svg"); }
+  [data-art="thursday"] { --day-art: url("dnevnik-day-thursday.svg"); }
+  [data-art="friday"] { --day-art: url("dnevnik-day-friday.svg"); }
+  [data-art="saturday"] { --day-art: url("dnevnik-day-saturday.svg"); }
+  [data-art="done"] { --day-art: url("dnevnik-day-done.svg"); }
+  [data-art="empty"] { --day-art: url("dnevnik-day-empty.svg"); min-height: 108px; }
+  .schedule-day { margin: 0 6px 24px; }
+  .schedule-day[data-week] { margin-top: 72px; }
+  .schedule-day[data-week]::before {
+    content: attr(data-week); position: absolute; inset: -50px 5px auto; text-align: center;
+    font-size: 21px; font-weight: 700; color: #fff; pointer-events: none;
+  }
+  .daybook-context { padding: 0 0 4px; background: none; }
+  .schedule-date, .important-day .schedule-date {
+    margin: 0 12px 1px; padding-right: min(29%, 105px); color: var(--original-text); font-size: 19px; font-weight: 700;
+  }
+  .daybook-progress { margin: 0 12px 9px; }
+  .daybook-progress-line, .daybook-progress-line span { color: var(--android-muted); font-size: 13px; }
+  .daybook-progress-line { min-height: 26px; gap: 5px; }
+  .daybook-progress-line strong { color: var(--original-text); font-size: 16px; }
+  .daybook-progress progress { height: 8px; border-radius: 99px; }
+  .daybook-share { min-height: 32px; min-width: 32px; padding: 6px; }
+  .daybook-share .daybook-icon { width: 16px; height: 16px; }
+  .schedule-day .lesson, .important-day .lesson {
+    padding: 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--original-gray) 45%, transparent);
+    background: var(--original-surface); box-shadow: 0 1px 3px #0003;
+  }
+  .schedule-day .lesson .t b, .important-day .lesson .t b { font-size: 17px; }
+  .schedule-day .lesson .t span, .important-day .lesson .t span { color: var(--android-muted); }
+  .schedule-day .lesson .t .now-tag, .important-day .lesson .t .now-tag { color: #fff; }
+  .schedule-day .lesson-head, .important-day .lesson-head { align-items: center; }
+  .schedule-day .lesson-head::after, .important-day .lesson-head::after {
+    content: ""; flex: none; width: 6px; height: 6px; border: solid var(--original-blue);
+    border-width: 0 2px 2px 0; rotate: -45deg; margin-inline: 3px;
+  }
+  .schedule-day .lesson .strip, .important-day .lesson .strip {
+    margin-inline: 0; background: var(--android-lesson-strip); border-radius: 13px;
+  }
+  .schedule-day .lesson .strip .check, .important-day .lesson .strip .check {
+    background: var(--original-surface); border-radius: 50%; box-shadow: none;
+  }
+  .daybook-filter { margin: 4px auto; background: var(--original-surface); }
+
+  .grade-controls { display: flex; gap: 8px; padding: 20px 16px 16px; align-items: stretch; }
+  .grade-controls select, .grade-controls button {
+    min-width: 0; max-width: 100%; min-height: 34px; padding: 2px 7px; color: var(--original-text);
+    border-radius: 8px; border: 0; background: var(--original-surface); font: inherit; font-size: 14px;
+  }
+  .grade-controls .grade-year select {
+    padding-left: 25px; background: var(--original-surface) url("dnevnik-grade-calendar.svg") 6px center / 15px no-repeat;
+  }
+  .grade-controls button { background: #3651a5b3; color: #fff; }
+  .grades-body { border-radius: 16px 16px 0 0; background: var(--android-panel); padding: 16px min(5.2vw, 22px); }
+  .grades-body .plq { min-height: 57px; background: linear-gradient(#0754bd, #060943 52%); border-radius: 12px; box-shadow: none; }
+  .grades-body .plq b { font-size: 15px; font-weight: 400; }
+  .grades-body .scard.good { background: linear-gradient(#8db4ee, #7899ee 66%, #5972bc); }
+  .grades-body .scard { border-radius: 12px; box-shadow: 0 7px 15px #101b4140; }
+  .grades-body .scard .wm { left: 8px; top: 10px; right: auto; bottom: auto; width: 68px; height: 68px; color: #397cdb; }
+  .grades-body .sc-main { min-height: 116px; padding: 14px 12px 10px; }
+  .grades-body .sc-name { font-size: 21px; }
+  .grades-body .mark.sm { min-width: 26px; height: 26px; padding: 0 4px; font-size: 14px; border-radius: 4px; }
+  .grades-body .sbar { min-height: 55px; }
+
+  .profile-hero {
+    position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: center;
+    padding: calc(62px + env(safe-area-inset-top)) 16px 44px; color: #fff; text-align: center;
+    background: #527db5 url("dnevnik-profile-header.png") center top / cover no-repeat;
+  }
+  :root[data-theme="dark"] .profile-hero { background-image: url("dnevnik-profile-header-night.png"); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .profile-hero { background-image: url("dnevnik-profile-header-night.png"); }
+  }
+  .profile-avatar {
+    width: 98px; height: 98px; border-radius: 50%; display: grid; place-items: center;
+    background: #dbe8f9; color: #325db3; font-size: 40px; font-weight: 700;
+  }
+  .profile-hero h2 { display: block; margin: 13px 0 0; font-size: 24px; }
+  .profile-hero p { margin: 7px 0 0; color: #f0f5ff; font-weight: 700; }
+  .profile-group + .profile-group { margin-top: 20px; }
+  a.profile-row { text-decoration: none; }
+  .profile-group { background: var(--original-surface); border-radius: 16px; overflow: hidden; }
+  .profile-row {
+    display: flex; align-items: center; gap: 18px; width: 100%; min-height: 49px; padding: 0 16px;
+    border: 0; background: transparent; color: var(--original-text); text-align: left; font: inherit; font-size: 17px;
+  }
+  .profile-row span { flex: 1; align-self: stretch; display: flex; align-items: center; }
+  .profile-row:not(:last-child) span { border-bottom: 1px solid #91a5bf44; }
+  .profile-icon { width: 22px; height: 22px; flex: none; background: #91a5bf; mask: var(--profile-icon) center / contain no-repeat; }
+  .profile-icon.bell { --profile-icon: url("dnevnik-profile-bell.svg"); }
+  .profile-icon.person { --profile-icon: url("dnevnik-profile-person.svg"); }
+  .profile-icon.theme { --profile-icon: url("dnevnik-profile-theme.svg"); }
+  .profile-icon.help { --profile-icon: url("dnevnik-profile-help.svg"); }
+  .profile-icon.policy { --profile-icon: url("dnevnik-profile-policy.svg"); }
+  .android-settings { background: var(--android-panel); }
+  .android-settings .set-card { background: var(--original-surface); border-radius: 16px; box-shadow: none; }
+  .android-settings .set-hero, .android-settings > header { display: none; }
+  .android-settings #main { padding-top: 0; }
+  .settings-native-header {
+    display: flex; align-items: center; gap: 8px; min-height: 64px;
+    background: var(--original-surface); padding-top: env(safe-area-inset-top);
+  }
+  .settings-native-header h1 { margin: 0; font-size: clamp(17px, 5vw, 21px); }
+  .settings-native-header .back {
+    color: var(--android-muted); border: 0; background: none; box-shadow: none; font-size: 24px; padding: 0 12px;
+  }
+  .native-rating-switch { margin-top: 20px; }
+  .native-rating-switch .setrow { padding: 0; }
+  .native-rating-switch .lbl { font-weight: 400; }
+  .native-rating-switch .sw { width: 52px; min-width: 52px; height: 32px; }
+  .native-rating-switch .sw::after { top: 4px; left: 4px; width: 24px; height: 24px; box-shadow: none; }
+  .native-rating-switch .sw[aria-checked="true"] { background: #81baff; }
+  .native-rating-switch .sw[aria-checked="true"]::after { transform: translateX(20px); background: #007aff; }
+  .settings-theme-heading { color: var(--android-muted); font-size: 17px; margin: 18px 0 9px; }
+  .native-themes {
+    display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; padding: 12px;
+    border-radius: 16px; background: var(--original-surface); margin-bottom: 16px;
+  }
+  .native-theme {
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0;
+    gap: 8px; padding: 10px 6px; min-height: 104px; border-radius: 18px; border: 1px solid transparent;
+    font: inherit; color: var(--original-text); background: var(--original-gray); text-align: center;
+  }
+  .native-theme[aria-pressed="true"] { border-color: #91a5bf77; background: var(--original-surface); }
+  .native-theme i { width: 48px; height: 48px; background: center / contain no-repeat; }
+  .native-theme i.light { background-image: url("dnevnik-theme-light.png"); }
+  .native-theme i.dark { background-image: url("dnevnik-theme-dark.png"); }
+  .native-theme small { max-width: 105px; }
+
+  .android-screen .scr .scr-top { padding-block-start: env(safe-area-inset-top); min-height: 56px; }
+  .android-screen .scr .scr-back { background: transparent; box-shadow: none; }
+  .android-screen .scr .scr-card, .android-screen .ls-box { border-radius: 16px; }
+  .scr-photo { display: flex; flex-direction: column; background: #111; }
+  .scr-photo .scr-top { width: 100%; background: #111; }
+  .scr-photo img { width: 100%; flex: 1; min-height: 0; object-fit: contain; }
+  .photo-controls { display: flex; align-items: center; justify-content: center; gap: 20px; padding: 12px 0 0; }
+  .photo-controls button { min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; color: #fff; background: #444; }
+  .photo-controls button:disabled { opacity: .4; }
+
 </style>
 </head>
 <body>
@@ -899,10 +1127,10 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
 <div id="modal"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <nav class="tabs" aria-label="Разделы">
-  <button type="button" data-tab="hw" class="on" aria-current="page"><span class="e" aria-hidden="true"></span>Важное</button>
-  <button type="button" data-tab="plan"><span class="e" aria-hidden="true"></span>Дневник</button>
-  <button type="button" data-tab="marks"><span class="e" aria-hidden="true"></span>Успеваемость</button>
-  <button type="button" data-tab="profile"><span class="e" aria-hidden="true"></span>Профиль</button>
+  <button type="button" data-tab="hw" class="on" aria-current="page"><span class="e" aria-hidden="true"></span><span class="tab-label">Важное</span></button>
+  <button type="button" data-tab="plan"><span class="e" aria-hidden="true"></span><span class="tab-label">Дневник</span></button>
+  <button type="button" data-tab="marks"><span class="e" aria-hidden="true"></span><span class="tab-label">Успеваемость</span></button>
+  <button type="button" data-tab="profile"><span class="e" aria-hidden="true"></span><span class="tab-label">Профиль</span></button>
 </nav>
 
 <script>
@@ -1033,7 +1261,7 @@ const store = {
 };
 
 // ---------- Настройки (хранятся на самом устройстве, у каждого телефона свои) ----------
-const DEFAULTS = { theme: "auto", scale: 1, swipe: true, hwMode: "feed", showPast: false, teachers: true, startTab: "hw" };
+const DEFAULTS = { theme: "auto", scale: 1, swipe: true, hwMode: "feed", showPast: false, teachers: true, showRating: true, startTab: "hw" };
 const CHOICES = {
   theme: ["auto", "light", "dark"], scale: [0.8, 0.9, 1, 1.1, 1.2], hwMode: ["feed", "pages"], startTab: ["hw", "marks", "plan", "homework"],
 };
@@ -1213,7 +1441,7 @@ async function finishLogout() {                      // второе подтв�
   if (!r.ok) { confirmError = r.message || "Не получилось."; return render(); }
   confirmStep = 0;
   try { localStorage.removeItem("cache"); localStorage.removeItem("done"); } catch {}      // на устройстве ничего от прежнего аккаунта не остаётся
-  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; screens = []; markKey = null;
+  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; savedDiaryScroll = null; screens = []; markKey = null;
   setupMsg = { ok: true, text: r.message || "Вы вышли из аккаунта." };
   data = null;
   await load();
@@ -1249,6 +1477,11 @@ let enterAnim = true;                               // карточки появ
 function render() {
   const playIn = enterAnim;                         // вход во вкладку: числа «набегают», картинки появляются
   document.body.classList.toggle("locked", locked);
+  const appView = !locked && !showSetup;
+  document.body.classList.toggle("android-screen", appView && (showSettings || ["hw", "plan", "marks", "profile"].includes(tab)));
+  document.body.classList.toggle("android-grades", appView && !showSettings && tab === "marks");
+  document.body.classList.toggle("android-profile", appView && !showSettings && tab === "profile");
+  document.body.classList.toggle("android-settings", appView && showSettings && tab === "profile");
   document.body.classList.toggle("important-screen", !locked && !showSettings && !showSetup && tab === "hw" && !!data?.days?.length);
   if (locked) {                                    // сервер просит пароль семьи: ничего из дневника не показываем
     $("#hello").textContent = "Мой дневник"; $("#who").textContent = ""; $("#updated").textContent = ""; $("#modal").innerHTML = "";
@@ -1315,6 +1548,7 @@ function render() {
   if (feed) {
     const day = previousDay && Array.from(feed.children).find((day) => day.dataset.date === previousDay.dataset.date);
     if (day) feed.scrollTop = day.offsetTop + offset;
+    else if (savedDiaryScroll !== null) feed.scrollTop = savedDiaryScroll;
     else scrollScheduleToToday();
     updateScheduleToday(feed);
     feed.addEventListener("scroll", () => updateScheduleToday(feed), { passive: true });
@@ -1591,8 +1825,17 @@ const setSwitch = (key, label, hint = "") => `<div class="setrow"><div class="lb
   <button class="sw" role="switch" aria-checked="${settings[key]}" aria-label="${esc(label)}" data-flip="${key}"></button></div>`;
 function settingsView() {
   const canLogout = !window.__DATA__ && data?.status && !data.status.needLogin;
-  return `<div class="settings"><button class="back" data-settings-close>‹ Назад</button><h1>Настройки</h1><div class="set-hero">${schoolScene()}</div>
-    <div class="set-card"><h2>Тема оформления</h2><p class="hint">«Авто» — как включено на самом телефоне или планшете.</p>${setSeg("theme", [["auto", "Авто"], ["light", "Светлая"], ["dark", "Тёмная"]])}</div>
+  const themes = [["light", "Светлая"], ["dark", "Темная"], ["auto", "Системная"]];
+  return `<div class="settings"><div class="settings-native-header">
+    <button class="back" data-settings-close aria-label="Назад">←</button><h1>Настройки и темная тема</h1></div>
+    <div class="set-hero">${schoolScene()}</div>
+    <div class="set-card native-rating-switch">${setSwitch("showRating", "Показывать рейтинг")}</div>
+    <h2 class="settings-theme-heading">Тема оформления</h2>
+    <div class="native-themes" role="group" aria-label="Тема оформления">${themes.map(([key, title]) =>
+      `<button type="button" class="native-theme" data-set="theme" data-val="${key}" aria-pressed="${settings.theme === key}">
+        ${key === "auto" ? "" : `<i class="${key}" aria-hidden="true"></i>`}<strong>${title}</strong>
+        ${key === "auto" ? "<small>Такая же, как на устройстве</small>" : ""}
+      </button>`).join("")}</div>
     <div class="set-card"><h2>Размер текста и кнопок</h2><p class="hint">Один размер на всех экранах: домашка, оценки и расписание.</p>
       ${setSeg("scale", [[0.8, "Мини"], [0.9, "Мелко"], [1, "Обычно"], [1.1, "Крупно"], [1.2, "Очень"]])}</div>
     <div class="set-card"><h2>Листание дней</h2>
@@ -1606,9 +1849,9 @@ function settingsView() {
     <div class="set-card"><h2>Порядок</h2>
       <button class="setbtn ${askClearDone ? "asked" : ""}" data-clear-done>${askClearDone ? "Точно снять все отметки? Нажмите ещё раз" : "Снять все отметки «сделано»"}</button>
       <button class="setbtn" data-reset-settings>Сбросить настройки</button></div>
-    ${window.__DATA__ ? "" : notifyCard()}
+    ${window.__DATA__ ? "" : `<div id="notifications">${notifyCard()}</div>`}
     ${window.__DATA__ || typeof data?.status?.family !== "boolean" ? "" : passCard()}
-    ${canLogout ? `<div class="set-card"><h2>Аккаунт</h2><p class="hint">Вход в Дневник.ру хранится на роутере.</p>
+    ${canLogout ? `<div class="set-card" id="account"><h2>Аккаунт</h2><p class="hint">Вход в Дневник.ру хранится на роутере.</p>
       <button class="setbtn danger" data-change-login>Выйти из аккаунта</button></div>` : ""}
     ${data?.version ? `<div class="ver">Мой дневник · версия ${esc(data.version)}</div>` : ""}</div>`;
 }
@@ -1630,16 +1873,34 @@ function allMarks() {
     out.push({ key: markKeyOf(d.date, li, mi), date: d.date, subject: l.subject, value: String(m.value ?? "").trim(), work: m.work, created: m.created || d.date })));
   return out.sort((a, b) => (b.created > a.created ? 1 : -1));
 }
+function dayIllustration(day, done) {
+  if (!day.lessons.length) return "empty";
+  const assigned = day.lessons.filter(hasHw);
+  if (assigned.length && assigned.every((lesson) => done[`${day.date}|${lesson.subject}|${lesson.n}`])) return "done";
+  const [year, month, date] = day.date.split("-").map(Number);
+  const dayOfYear = 1 + (Date.UTC(year, month - 1, date) - Date.UTC(year, 0, 1)) / 86400000;
+  return ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"][dayOfYear % 7];
+}
+const compactDate = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "numeric", month: "short" });
+
+function studentContext() {
+  const name = data?.student?.name || config.name || "Дневник";
+  const school = data?.student?.school;
+  return `<div class="student-context"><div class="important-person">
+    <span class="important-initial" aria-hidden="true">${esc(name.slice(0, 1).toUpperCase())}</span>
+    <div><b>${esc(name)}</b>${school ? `<small>${esc(school)}</small>` : ""}</div>
+  </div></div>`;
+}
+
 function dayScheduleCard(day, today, mins, done, daybook = false) {
   const { date } = day, isToday = date === today;
   const keyOf = (lesson) => `${date}|${lesson.subject}|${lesson.n}`;
   const homework = day.lessons.filter(hasHw), total = homework.length;
   const completed = homework.filter((lesson) => done[keyOf(lesson)]).length;
-  const summary = daybook ? `<div class="daybook-progress"><div class="daybook-progress-line">${total ? `
+  const summary = `<div class="daybook-progress"><div class="daybook-progress-line">${total ? `
       <i class="daybook-icon ${completed === total ? "daybook-checked" : "daybook-homework"}" aria-hidden="true"></i><strong>${completed}/${total}</strong><span>${isToday ? "ДЗ на сегодня" : "ДЗ на день"}</span>
       <button type="button" class="daybook-share" data-share-homework="${esc(date)}" aria-label="Поделиться домашним заданием"><i class="daybook-icon" aria-hidden="true"></i></button>` : `<span>${day.lessons.length ? "Нет заданий" : "Нет уроков"}</span>`}</div>
-      ${total ? `<progress value="${completed}" max="${total}" aria-label="Выполнено домашних заданий"></progress>` : ""}</div>` :
-    `<p class="schedule-summary">${total ? `${total} ${plural(total, ["задание", "задания", "заданий"])}` : "Нет заданий"}</p>`;
+      ${total ? `<progress value="${completed}" max="${total}" aria-label="Выполнено домашних заданий"></progress>` : ""}</div>`;
   return `<div class="schedule-lessons">${summary}${day.lessons.map((l, li) => {
     if (daybook && planHomeworkOnly && !hasHw(l)) return "";
     const on = isToday && !l.canceled && mins >= hhmm(l.start) && mins < hhmm(l.end);
@@ -1652,7 +1913,7 @@ function dayScheduleCard(day, today, mins, done, daybook = false) {
         ${marks ? `<div class="lesson-marks">${marks}</div>` : ""}
       </div>
       ${hasHw(l) ? `<div class="strip ${isDone ? "done" : ""}" data-key="${esc(key)}">
-        <div class="stext">${!noHw(l.homework) ? `<div class="text">${esc(l.homework)}</div>` : ""}${fileChips(l)}</div>
+        <div class="stext">${!noHw(l.homework) ? `<div class="text">${esc(l.homework)}</div>` : ""}${fileChips(l, `${date}|${li}`)}</div>
         <button type="button" class="check" aria-label="Домашнее задание выполнено" aria-pressed="${isDone}">${isDone ? "✓" : ""}</button>
       </div>` : ""}
     </article>`;
@@ -1664,14 +1925,17 @@ const hasHw = (l) => !l.canceled && (!noHw(l.homework) || (l.files || []).length
 const fmtSize = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace(".", ",")} МБ` : `${Math.max(1, Math.round(b / 1024))} КБ`);
 let showPast = settings.showPast;
 
-function fileChips(l) {
+const isImageFile = (file) => /^(jpe?g|png|gif|webp)$/i.test(file.ext) && /^https?:\/\//i.test(file.url || "");
+function fileChips(l, lessonKey = "") {
   // Файлы у нас не хранятся: открываются по ссылке прямо с сервера Дневник.ру (нужен интернет)
-  return (l.files || []).map((f) => {
+  return (l.files || []).map((f, index) => {
     const title = `${f.name}.${f.ext}`;
-    if (f.url)
-      return `<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">
+    if (f.url) {
+      const preview = lessonKey && isImageFile(f) ? ` data-photo="${esc(lessonKey)}|${index}"` : "";
+      return `<a class="file" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer"${preview}>
         <span class="fic">${f.ext === "pdf" ? "📄" : /^(jpe?g|png|gif|webp)$/.test(f.ext) ? "🖼️" : "📎"}</span>
         <span class="fn">${esc(title)}</span><span class="fs">${fmtSize(f.size)} · открыть</span></a>`;
+    }
     return `<div class="file off"><span class="fic">📎</span><span class="fn">${esc(title)}</span>
       <span class="fs">ссылка недоступна, смотри на сайте</span></div>`;
   }).join("");
@@ -1743,19 +2007,26 @@ function viewHw() {
 
 let importantDate;
 function viewImportant() {
-  const person = data.student?.name || config.name || "Дневник";
   const rating = ratingData();
-  const ratingRows = [[rating?.class, "место в классе"], [rating?.parallel, "место в параллели"]]
+  const neighbours = around(listFor(rating?.board || [], "class"));
+  const rankingRows = neighbours.map((row) => {
+    const rank = row[R_K] || row[R_P];
+    return `<span class="important-rank-row ${row[R_ME] ? "current" : ""}"><span class="important-place">${esc(rank)}</span>
+      <span class="important-rank-avatar" aria-hidden="true">${avatarOf(row[R_A])}</span>
+      <strong>${esc(row[R_M])}</strong>
+      ${row[R_D] ? `<span class="important-change ${downChange(row[R_D]) ? "down" : ""}">${esc(fmtChange(row[R_D]))}</span>` : ""}</span>`;
+  }).join("");
+  const ratingRows = rankingRows || [[rating?.class, "место в классе"], [rating?.parallel, "место в параллели"]]
     .filter(([entry]) => entry?.place)
-    .map(([entry, label]) => `<span><strong>${esc(entry.place)}</strong>${label}</span>`).join("");
+    .map(([entry, label]) => `<span class="important-rank-row"><span class="important-place">${esc(entry.place)}</span>${label}</span>`).join("");
   const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
   const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
   if (!days.some((day) => day.date === importantDate)) importantDate = days.find((day) => day.date >= today)?.date ?? days[days.length - 1]?.date;
   const done = store.get("done", {}), recent = recentStrip();
-  const cards = days.map((day) => `<section class="important-day" data-important-date="${esc(day.date)}">
-    <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(dayName(day.date))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
+  const cards = days.map((day) => `<section class="important-day" data-art="${dayIllustration(day, done)}" data-important-date="${esc(day.date)}">
+    <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
     ${dayScheduleCard(day, today, mins, done)}</section>`).join("");
-  return [`<section class="important-hero" aria-label="Важное"><div class="important-person"><span class="important-initial" aria-hidden="true">${esc(person.slice(0, 1).toUpperCase())}</span><b>${esc(person)}</b></div>
+  return [`${studentContext()}<section class="important-hero" aria-label="Важное">
     ${ratingRows ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}</button>` : ""}</section>
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
@@ -1789,16 +2060,27 @@ function bindImportantDays() {
 
 function viewProfile() {
   const person = data?.student?.name || config.name || "Мой дневник";
-  return [`<div class="settings"><h1>Профиль</h1><div class="set-card"><h2>${esc(person)}</h2>
+  return [`<section class="profile-hero" aria-label="Профиль">
+    <h1 class="visually-hidden">Профиль</h1>
+    <span class="profile-avatar" aria-hidden="true">${esc(person.slice(0, 1).toUpperCase())}</span>
+    <h2>${esc(person)}</h2>
     ${data?.student?.school ? `<p>${esc(data.student.school)}</p>` : ""}
-    <button class="setbtn" type="button" data-profile-settings>Настройки</button></div></div>`, ""];
+    </section>
+    <div class="profile-body"><div class="profile-group">
+      ${window.__DATA__ ? "" : '<button type="button" class="profile-row" data-profile-section="notifications"><i class="profile-icon bell"></i><span>Уведомления</span></button>'}
+      ${!window.__DATA__ && data?.status && !data.status.needLogin ? '<button type="button" class="profile-row" data-profile-section="account"><i class="profile-icon person"></i><span>Аккаунт</span></button>' : ""}
+      <button type="button" class="profile-row" data-profile-settings><i class="profile-icon theme"></i><span>Настройки и темная тема</span></button>
+    </div><div class="profile-group">
+      <a class="profile-row" href="https://support.dnevnik.ru/" target="_blank" rel="noopener noreferrer"><i class="profile-icon help"></i><span>Поддержка</span></a>
+      <a class="profile-row" href="https://support.dnevnik.ru/30" target="_blank" rel="noopener noreferrer"><i class="profile-icon policy"></i><span>Политика конфиденциальности</span></a>
+    </div></div>`, ""];
 }
 
 // ---------- Рейтинг и подробности оценок: данные, которые Дневник.ру сам показывает ученику (роутер их не угадывает и закрытое подпиской не берёт) ----------
 const shortDate = (s) => { const d = parse(String(s).slice(0, 10)); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };       // месяцы пишем полностью, как везде
 const ANIMALS = ["🐻", "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🐰", "🦓", "🐨", "🐮", "🐷", "🦌", "🐙", "🐘", "🦝", "🦒", "🐹", "🐱", "🐶", "🦔", "🐺"];
 const avatarOf = (a) => (a ? ANIMALS[a % ANIMALS.length] : "🙂");
-const ratingData = () => data?.rating || null;
+const ratingData = () => settings.showRating ? data?.rating || null : null;
 const ratingFor = (name) => (ratingData()?.subjects || []).find((x) => x.name === name) || null;
 const fmtChange = (c) => String(c || "").replace(/^([+-])/, "$1 ");
 const downChange = (c) => String(c || "").startsWith("-");
@@ -1957,7 +2239,10 @@ function clsScreen(sc) {
 
 // ---------- экраны поверх страницы: «Ваш рейтинг», списки, предмет, урок. Кнопка «назад» браузера и телефона закрывает верхний ----------
 let screens = [];
+const screenScroll = new WeakMap();
 function openScreen(sc) {
+  const prior = screens.at(-1);
+  if (prior) screenScroll.set(prior, $("#screen").scrollTop);
   const fromMark = !!markKey;
   markKey = null; showMarkModal();
   screens.push(sc);
@@ -1991,11 +2276,11 @@ function renderScreen(anim = "") {
   document.body.classList.toggle("has-screen", !!sc);
   if (!sc || !data) { el.innerHTML = ""; el.className = ""; delete el.dataset.sig; return; }
   const top = el.scrollTop, same = el.dataset.sig === JSON.stringify(sc);
-  const parts = { rating: ratingScreen, board: boardScreen, subject: subjectScreen, lesson: lessonScreen, cls: clsScreen }[sc.t](sc);
+  const parts = { rating: ratingScreen, board: boardScreen, subject: subjectScreen, lesson: lessonScreen, photo: photoScreen, cls: clsScreen }[sc.t](sc);
   el.className = `scr scr-${sc.t} ${parts.theme || ""} ${anim}`;
   el.innerHTML = parts.html;
   el.dataset.sig = JSON.stringify(sc);
-  el.scrollTop = same ? top : 0;
+  el.scrollTop = same ? top : screenScroll.get(sc) || 0;
   if (anim === "push" && !same) countUp(el);
 }
 
@@ -2122,6 +2407,17 @@ async function shareScreen() {
 }
 
 // Страница урока («Описание урока»): дата и время, тема, отметки, домашнее задание, учитель
+function photoScreen(sc) {
+  const file = sc.files[sc.index];
+  const title = `${file.name}.${file.ext}`;
+  return { html: scrTop(title) + `<img src="${esc(file.url)}" alt="${esc(title)}" referrerpolicy="no-referrer">
+    ${sc.files.length > 1 ? `<div class="photo-controls">
+      <button type="button" data-photo-step="-1" aria-label="Предыдущее фото"${sc.index === 0 ? " disabled" : ""}>‹</button>
+      <span>${sc.index + 1} / ${sc.files.length}</span>
+      <button type="button" data-photo-step="1" aria-label="Следующее фото"${sc.index === sc.files.length - 1 ? " disabled" : ""}>›</button>
+    </div>` : ""}` };
+}
+
 function lessonScreen(sc) {
   const [date, li] = String(sc.key).split("|"), day = data.days.find((d) => d.date === date), l = day?.lessons[Number(li)];
   if (!l) return { html: scrTop("Урок") + `<div class="scr-note">Урок не найден.</div>`, theme: "light" };
@@ -2132,7 +2428,7 @@ function lessonScreen(sc) {
       <div class="ls-n">${esc(l.n)} УРОК</div><h2>${esc(l.subject)}</h2><div class="ls-theme">${esc(l.theme || "Тема урока пока не указана")}</div></div>
     ${l.marks.length ? `<h3 class="ls-h">Отметки</h3><div class="ls-box">${l.marks.map((m, mi) => `<div class="ls-mark">${tapMark(date, Number(li), mi, m, l.subject)}<span>${esc(m.work || "")}</span></div>`).join("")}</div>` : ""}
     ${hw || (l.files || []).length ? `<h3 class="ls-h">Домашнее задание к уроку</h3><div class="ls-box"><div class="ls-hw ${isDone ? "done" : ""}"><span>${esc(hw)}</span>
-      <button class="check ${isDone ? "on" : ""}" data-lesson-done="${esc(dk)}" aria-label="Сделано">✓</button></div>${fileChips(l)}
+      <button class="check ${isDone ? "on" : ""}" data-lesson-done="${esc(dk)}" aria-label="Сделано">✓</button></div>${fileChips(l, sc.key)}
       ${hw ? `<button class="lnk center" data-copy-hw="${esc(`${date}|${li}`)}">Скопировать текст задания</button>` : ""}</div>` : ""}
     ${teachers.length ? `<h3 class="ls-h">Урок проводит</h3><div class="ls-box">${teachers.map((t) => `<div class="ls-t"><i>${esc(t.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase())}</i>${esc(t)}</div>`).join("")}</div>` : ""}` };
 }
@@ -2464,23 +2760,31 @@ function viewYears() {
 }
 
 function viewMarks() {
-  const hasYears = (data.years || []).length > 0;
+  const years = data.years || [];
+  const hasYears = years.length > 0;
+  const year = years[yearIdx] || years[0];
+  const period = year && (termSel[year.label] || String(year.terms.at(-1)?.number ?? ""));
+  const controls = hasYears ? `<div class="grade-controls">
+    <label class="grade-year"><select aria-label="Учебный год" data-grade-year>${years.map((item, index) => `<option value="${index}"${item === year ? " selected" : ""}>${esc(item.label)}</option>`).join("")}</select></label>
+    <select aria-label="Учебный период" data-grade-period><option value=""${!period || period === "final" ? " selected" : ""} disabled>Период</option>${year.terms.map((item) => `<option value="${esc(item.number)}"${String(item.number) === period ? " selected" : ""}>${esc(item.number)} ${year.periodLabel === "тр" ? "триместр" : "период"}</option>`).join("")}</select>
+    <button type="button" data-grade-final>Итоговые</button></div>` : "";
   const tabs = hasYears ? seg([["now", "Сейчас"], ["years", "Годы и итоги"], ["att", "Посещаемость"]], marksView, "data-mview", "three") : "";
-  if (hasYears && marksView === "years") return [tabs + viewYears(), ""];
-  if (hasYears && marksView === "att") return [tabs + viewAttendance(), ""];
+  const surface = (content) => `${studentContext()}${controls}<section class="grades-body">${content}${tabs}</section>`;
+  if (hasYears && marksView === "years") return [surface(viewYears()), ""];
+  if (hasYears && marksView === "att") return [surface(viewAttendance()), ""];
   const marks = allMarks();
-  if (!marks.length) return [tabs + ratingPlaques() + `<div class="empty">${emptyArt("star")}Оценок пока нет.</div>`, ""];
+  if (!marks.length) return [surface(ratingPlaques() + `<div class="empty">${emptyArt("star")}Оценок пока нет.</div>`), ""];
   const by = {};
   for (const m of marks) (by[m.subject] ??= []).push(m);               // оценки каждого предмета: сначала самые новые
   const names = Object.keys(by).sort((a, b) => (by[b][0].created > by[a][0].created ? 1 : by[b][0].created < by[a][0].created ? -1 : a.localeCompare(b, "ru")));
-  let out = tabs + ratingPlaques() + `<div class="cards2">${names.map((n) => subjectCard(n, by[n])).join("")}</div>`;
+  let out = ratingPlaques() + `<div class="cards2">${names.map((n) => subjectCard(n, by[n])).join("")}</div>`;
   out += currentAttendanceCard() ? `<div style="margin-top:12px">${currentAttendanceCard()}</div>` : "";     // посещаемость внизу экрана
-  return [out, ""];
+  return [surface(out), ""];
 }
 
 // ---------- Расписание ----------
 // ---------- Учителя ----------
-let planView = "days", planHomeworkOnly = false;
+let planView = "days", planHomeworkOnly = false, savedDiaryScroll = null;
 const teachersOf = (subject) => data?.teachers?.[subject] || [];
 const teacherShort = (subject) => (settings.teachers ? teachersOf(subject).map((t) => t.short || t.name).join(", ") : "");
 function viewTeachers() {
@@ -2500,19 +2804,21 @@ function viewPlan() {
   const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
   const focus = days.find((day) => day.date >= today) ?? days[days.length - 1];
   const done = store.get("done", {});
-  const person = data?.student?.name || config.name || "Дневник";
-  const dateFormat = new Intl.DateTimeFormat("ru-RU", { weekday: "short", day: "2-digit", month: "short" });
+  const weekDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
   const sections = days.map((day) => {
-    const date = esc(day.date), heading = `schedule-date-${date}`;
-    return `<section class="schedule-day" data-date="${date}" aria-labelledby="${heading}"${day === focus ? ' id="schedule-focus"' : ""}>
-      <h2 class="schedule-date" id="${heading}"><time datetime="${date}">${esc(dateFormat.format(parse(day.date)))}</time>${day.date === today ? ' <span class="rel">Сегодня</span>' : ""}</h2>
+    const date = esc(day.date), heading = `schedule-date-${date}`, first = parse(day.date);
+    const last = new Date(first);
+    last.setDate(first.getDate() + 6);
+    const week = first.getDay() === 1 ? ` data-week="Неделя ${esc(weekDate.format(first))}-${esc(weekDate.format(last))}"` : "";
+    return `<section class="schedule-day" data-art="${dayIllustration(day, done)}" data-date="${date}" aria-labelledby="${heading}"${week}${day === focus ? ' id="schedule-focus"' : ""}>
+      <h2 class="schedule-date" id="${heading}"><time datetime="${date}">${esc(compactDate.format(first))}</time>${day.date === today ? ' <span class="rel">Сегодня</span>' : ""}</h2>
       ${dayScheduleCard(day, today, mins, done, true)}
     </section>`;
   }).join("");
   const placeholder = data?.status?.error ? `<div class="daybook-state" role="status"><strong>Ошибка загрузки</strong><p>Данные о расписании не загрузились</p>
     <button type="button" data-daybook-retry>Повторить попытку</button></div>` :
     `<p class="daybook-state" role="status">${!data || data.status?.syncing ? "Загружаем расписание…" : "Расписания пока нет"}</p>`;
-  return [`<div class="daybook-context"><div class="important-person"><span class="important-initial" aria-hidden="true">${esc(person.slice(0, 1).toUpperCase())}</span><b>${esc(person)}</b></div></div>
+  return [`<div class="daybook-context">${studentContext()}</div>
     <div class="daybook-content"><button type="button" class="schedule-today" data-today hidden>К сегодняшнему дню</button>
       <div class="schedule-feed" role="region" aria-label="Расписание по дням" tabindex="0">${sections || placeholder}</div>
       ${sections ? `<div class="daybook-filter" role="group" aria-label="Фильтр уроков">
@@ -2567,6 +2873,13 @@ document.addEventListener("touchend", (e) => {
 // ---------- События ----------
 document.addEventListener("input", (e) => { if (e.target.matches?.("input[data-pname]")) pushState.name = e.target.value.slice(0, 30); });
 document.addEventListener("change", (e) => {
+  if (e.target.matches("[data-grade-year], [data-grade-period]")) {
+    if (e.target.matches("[data-grade-year]")) yearIdx = Number(e.target.value);
+    else termSel[data.years[yearIdx].label] = e.target.value;
+    marksView = "years";
+    render();
+    return;
+  }
   if (e.target.matches?.("input[data-pname]") && pushState.subscribed) {          // имя устройства сохраняем, когда закончили печатать
     pushState.name = e.target.value.slice(0, 30);
     (async () => { const sub = await (await pushReg())?.pushManager.getSubscription(); if (sub) await api("cgi-bin/push", { action: "update", endpoint: sub.endpoint, name: pushState.name }); })();
@@ -2603,6 +2916,24 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-today]")) { goToday(); return; }
   const ob = e.target.closest("[data-open-board]");
   if (ob) { openScreen({ t: "board", name: ob.dataset.openBoard, mode: ob.dataset.bmode === "class" ? "class" : "all" }); return; }
+  const photo = e.target.closest("[data-photo]");
+  if (photo && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+    const [date, lessonIndex, fileIndex] = photo.dataset.photo.split("|");
+    const files = data.days.find((day) => day.date === date)?.lessons[Number(lessonIndex)]?.files || [];
+    const images = files.filter(isImageFile);
+    const index = images.indexOf(files[Number(fileIndex)]);
+    if (index >= 0) {
+      e.preventDefault();
+      openScreen({ t: "photo", files: images, index });
+    }
+    return;
+  }
+  const photoStep = e.target.closest("[data-photo-step]");
+  if (photoStep) {
+    const sc = screens.at(-1), next = sc.index + Number(photoStep.dataset.photoStep);
+    if (next >= 0 && next < sc.files.length) { sc.index = next; renderScreen(); }
+    return;
+  }
   const os = e.target.closest("[data-open-subject]");
   if (os) { openScreen({ t: "subject", name: os.dataset.openSubject }); return; }
   const ol = e.target.closest("[data-open-lesson]");
@@ -2635,6 +2966,12 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest("[data-settings-close]")) { showSettings = false; render(); window.scrollTo(0, 0); return; }
+  const profileSection = e.target.closest("[data-profile-section]");
+  if (profileSection) {
+    $("#gear").click();
+    document.getElementById(profileSection.dataset.profileSection)?.scrollIntoView();
+    return;
+  }
   if (e.target.closest("[data-profile-settings]")) { $("#gear").click(); return; }
   if (e.target.closest("[data-daybook-retry]")) { $("#refresh").click(); return; }
   if (e.target.closest("[data-open-homework]")) { tab = "homework"; showSettings = false; render(); window.scrollTo(0, 0); return; }
@@ -2674,6 +3011,13 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-setup-cancel]")) { showSetup = false; setupMsg = null; render(); return; }
   if (e.target.closest("[data-restore]")) { restoreLogin(); return; }
   if (e.target.closest("[data-setup]")) { showSetup = !showSetup; setupMsg = null; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-grade-final]")) {
+    const year = data.years[yearIdx];
+    if (year) termSel[year.label] = "final";
+    marksView = "years";
+    render();
+    return;
+  }
   const mv = e.target.closest("[data-mview]");
   if (mv) { enterAnim = marksView !== mv.dataset.mview; marksView = mv.dataset.mview; attDay = null; render(); return; }
   const ad = e.target.closest("[data-aday]");
@@ -2690,6 +3034,7 @@ document.addEventListener("click", (e) => {
   if (tb) { const y = (data.years || [])[yearIdx]; if (y) termSel[y.label] = tb.dataset.term; render(); return; }
   const tabBtn = e.target.closest("nav.tabs button");
   if (tabBtn) {
+    if (tab === "plan" && $(".schedule-feed")) savedDiaryScroll = $(".schedule-feed").scrollTop;
     const order = ["hw", "plan", "marks", "profile"], from = order.indexOf(tab);
     const entering = tab !== tabBtn.dataset.tab || showSettings;
     if (tabBtn.dataset.tab === "plan") planView = "days";
