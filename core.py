@@ -676,14 +676,31 @@ def rating_snapshot(rating, day):
     return snap
 
 
+def matching_rating_history(path, rating):
+    """Возвращает только историю того же учебного периода, что и рейтинг."""
+    saved = read_json(path, {}) or {}
+    period = (rating or {}).get("period") or ""
+    return saved["items"] if saved.get("period") == period and isinstance(saved.get("items"), list) else []
+
+
 def update_rating_history(path, rating, day):
-    """Дописывает (или заменяет сегодняшнюю) запись. С новым учебным периодом история начинается заново, как в приложении."""
+    """Обновляет сегодняшние полученные места. Закрытое место не стирает уже полученное за этот день."""
     hist = read_json(path, {}) or {}
     period = (rating or {}).get("period") or ""
-    items = hist.get("items") if isinstance(hist.get("items"), list) and hist.get("period") == period else []
+    items = matching_rating_history(path, rating)
     if not rating or not (rating.get("class") or rating.get("parallel") or rating.get("subjects")):
         return items
     snap = rating_snapshot(rating, day)
+    previous = next((entry for entry in items if entry.get("d") == snap["d"]), {})
+    for key in ("c", "p", "k"):
+        if not snap.get(key) and previous.get(key):
+            snap[key] = previous[key]
+    subjects = dict(previous.get("s") or {})
+    for name, places in (snap.get("s") or {}).items():
+        old = subjects.get(name, [0, 0, 0])
+        subjects[name] = [value or old[i] for i, value in enumerate(places)]
+    if subjects:
+        snap["s"] = subjects
     items = [x for x in items if x.get("d") != snap["d"]] + [snap]
     items = sorted(items, key=lambda x: x["d"])[-RATING_HISTORY_KEEP:]
     new = {"period": period, "items": items}
@@ -1119,7 +1136,7 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
     rating_path, marks_path = data_dir / "rating.json", data_dir / "marks.json"
     rating = read_json(rating_path, None)
     rhist_path = data_dir / "rating-history.json"
-    rating_history = (read_json(rhist_path, {}) or {}).get("items") or []
+    rating_history = matching_rating_history(rhist_path, rating)
     marks_file = read_json(marks_path, {})
     marks_store = marks_file.get("items") if isinstance(marks_file.get("items"), dict) else {}
 
@@ -1258,8 +1275,8 @@ def rebuild(data_dir, out_path, config_path=None, version_path=None):
     has_login = (data_dir / "session.json").exists() or (data_dir / "credentials.json").exists()
     status = {"needLogin": not has_login, "error": None if has_login else "Введите логин и пароль от Дневник.ру.", "syncing": False,
               "canRestore": backup_available(data_dir)}
+    rating = read_json(data_dir / "rating.json", None)
     write_public(out_path, public_payload(history, updated, status, cfg, version, read_json(data_dir / "student.json", None),
                                           read_json(data_dir / "years.json", None), read_json(data_dir / "teachers.json", None),
-                                          read_json(data_dir / "rating.json", None),
-                                          (read_json(data_dir / "marks.json", {}) or {}).get("items"),
-                                          (read_json(data_dir / "rating-history.json", {}) or {}).get("items")))
+                                          rating, (read_json(data_dir / "marks.json", {}) or {}).get("items"),
+                                          matching_rating_history(data_dir / "rating-history.json", rating)))

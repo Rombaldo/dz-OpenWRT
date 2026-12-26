@@ -39,6 +39,23 @@ class RatingUiTests(MarksUiBase):
                             animals.last.evaluate("n => getComputedStyle(n).backgroundPosition"))
         self.assertEqual(self.errors, [])
 
+    def test_saved_personal_places_are_shown_with_date_when_current_places_are_closed(self):
+        data = page_data()
+        data["rating"] = {"period": "2 триместр", "classPreview": [
+            [0, 0, "", "", 0, 0, 22], [0, 0, "", "", 0, 1, 0], [0, 0, "", "", 0, 0, 7],
+        ], "history": [{"d": "2026-12-14", "c": 21, "p": 34}]}
+        page = self.open(data=data, tab="hw")
+        page.emulate_media(reduced_motion="reduce")
+        page.locator('nav.tabs button[data-tab="hw"]').click()
+        self.assertEqual(page.locator(".important-rank-row.current .important-place").inner_text(), "21")
+        self.assertIn("В параллели 34", page.locator(".rating-saved-summary").inner_text())
+        self.assertIn("14 декабря", page.locator(".rating-saved-summary").inner_text())
+        self.assertEqual(page.locator(".important-rank-row:not(.current) .important-place").all_inner_texts(), ["—", "—"])
+        page.get_by_role("button", name="Ваш рейтинг").click()
+        self.assertEqual(page.locator("#screen .plq .dia").all_inner_texts(), ["21", "34"])
+        self.assertIn("14 декабря", page.locator("#screen .plq").first.inner_text())
+        self.assertEqual(self.errors, [])
+
     def test_marks_tab_shows_plaques_cards_hint_tile_and_streak(self):
         page = self.open()
         self.assertEqual([x.strip().split()[0] for x in page.eval_on_selector_all(".plq", "e => e.map(x => x.innerText)")], [str(page_data()["rating"]["class"]["place"]), "35"])

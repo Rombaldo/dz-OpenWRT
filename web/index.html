@@ -1228,6 +1228,13 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     background: url("dnevnik-native-avatar.png") center / cover no-repeat;
   }
   .rating-stale { margin: 8px 16px; font-size: 13px; }
+  .rating-saved-date { display: block; font-size: 11px; font-weight: 400; line-height: 1.15; opacity: .85; }
+  .important-rating .rating-saved-summary {
+    display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline;
+    padding: 8px 6px 6px; border-top: 1px solid #fff4; font-size: 12px;
+  }
+  .important-rating .rating-saved-summary b { margin-inline-end: 4px; }
+  .important-rating .rating-saved-summary .rating-saved-date { display: inline; }
 </style>
 </head>
 <body>
@@ -2144,16 +2151,23 @@ function viewImportant() {
   const rating = ratingData();
   const board = rating?.board || [];
   const neighbours = rating?.classPreview || (myRow(board) ? around(listFor(board, "class")) : []);
+  const classPlace = classPlaceShown(rating), parallelPlace = parallelPlaceShown(rating);
+  const showingSaved = classPlace?.date || parallelPlace?.date;
   const rankingRows = neighbours.map((row) => {
-    const rank = row[R_K];
-    return `<span class="important-rank-row ${row[R_ME] ? "current" : ""}"><span class="important-place">${rank ? esc(rank) : ratingLock()}</span>
+    const rank = row[R_K] || (row[R_ME] ? classPlace?.place : null);
+    const unavailable = showingSaved ? "—" : ratingLock();
+    return `<span class="important-rank-row ${row[R_ME] ? "current" : ""}"><span class="important-place">${rank ? esc(rank) : unavailable}</span>
       <span class="important-rank-avatar" aria-hidden="true">${ratingAvatar(row)}</span>
-      <strong>${row[R_M] ? esc(row[R_M]) : ratingLock()}</strong>
+      <strong>${row[R_M] ? esc(row[R_M]) : unavailable}</strong>
       ${row[R_D] ? `<span class="important-change ${downChange(row[R_D]) ? "down" : ""}">${esc(fmtChange(row[R_D]))}</span>` : ""}</span>`;
   }).join("");
   const ratingRows = rankingRows || [[rating?.class, "место в классе"], [rating?.parallel, "место в параллели"]]
     .filter(([entry]) => entry?.place)
     .map(([entry, label]) => `<span class="important-rank-row"><span class="important-place">${esc(entry.place)}</span>${label}</span>`).join("");
+  const savedSummary = showingSaved ? `<span class="rating-saved-summary">${[
+    [classPlace, "В классе"], [parallelPlace, "В параллели"]
+  ].filter(([entry]) => entry?.date).map(([entry, label]) =>
+    `<span><b>${label} ${entry.place}</b>${savedPlaceDate(entry)}</span>`).join("")}</span>` : "";
   const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
   const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
   if (!days.some((day) => day.date === importantDate)) importantDate = days.find((day) => day.date >= today)?.date ?? days[days.length - 1]?.date;
@@ -2162,7 +2176,7 @@ function viewImportant() {
     <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
     ${dayScheduleCard(day, today, mins, done)}</section>`).join("");
   return [`${studentContext()}<section class="important-hero" aria-label="Важное">
-    ${ratingRows ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}</button>` : ""}
+    ${ratingRows || savedSummary ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}${savedSummary}</button>` : ""}
     ${rating?.stale ? '<p class="rating-stale">Рейтинг не обновился. Показаны сохранённые данные.</p>' : ""}</section>
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
@@ -2317,6 +2331,19 @@ function boardRows(rows, mode, myCls, classes, scaleRows = rows) {          // �
 
 // ---------- история мест: сайт показывает только сегодняшние места, прежние копит роутер (раз в день) ----------
 const ratingHistory = () => ratingData()?.history || [];
+function displayedPlace(current, get) {
+  if (Number.isInteger(current) && current > 0) return { place: current };
+  const entry = [...ratingHistory()].reverse().find((item) => {
+    const place = get(item);
+    return Number.isInteger(place) && place > 0 && /^\d{4}-\d{2}-\d{2}$/.test(item.d);
+  });
+  return entry ? { place: get(entry), date: entry.d } : null;
+}
+const classPlaceShown = (r) => displayedPlace(r?.class?.place, (entry) => entry.c);
+const parallelPlaceShown = (r) => displayedPlace(r?.parallel?.place, (entry) => entry.p);
+const subjectPlaceShown = (name, value, index) => displayedPlace(value, (entry) => entry.s?.[name]?.[index]);
+const savedPlaceDate = (entry) => entry?.date ? `<small class="rating-saved-date">на ${esc(shortDate(entry.date))}</small>` : "";
+
 function histAgo(days) {
   const lim = iso(new Date(Date.now() - days * 864e5)), h = ratingHistory();
   for (let i = h.length - 1; i >= 0; i--) if (h[i].d <= lim) return h[i];
@@ -2352,7 +2379,7 @@ function sparkChart() {                                                     // �
     return { line: xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "), end: `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4.5" class="dot ${key}"/><text x="${(lx + 8).toFixed(1)}" y="${(ly + 4).toFixed(1)}">${vals[vals.length - 1]}</text>` };
   };
   const c = series("c"), pp = series("p");
-  return `<div class="scr-card"><div class="scr-card-h"><b>Как менялось место</b></div><div class="scr-note" style="margin:-6px 6px 8px">${shortDate(pts[0].d)} — сегодня</div>
+  return `<div class="scr-card"><div class="scr-card-h"><b>Как менялось место</b></div><div class="scr-note" style="margin:-6px 6px 8px">${shortDate(pts[0].d)} — ${pts.at(-1).d === today ? "сегодня" : shortDate(pts.at(-1).d)}</div>
     <div class="legend2"><span><i style="background:#ffd166"></i>в классе</span><span><i style="background:#7fb6ff"></i>в параллели</span></div>
     <svg class="spark" viewBox="0 0 ${W} ${H}" aria-label="График мест"><polyline class="ln p" points="${pp.line}"/><polyline class="ln c" points="${c.line}"/>${pp.end}${c.end}</svg>
     <div class="note-calc">Чем выше линия, тем выше место. История копится с первого дня работы рейтинга в программе.</div></div>`;
@@ -2493,6 +2520,13 @@ function ratingScreen(sc) {
     h += `<h2 class="scr-h">Рейтинг по предметам</h2><p class="scr-note">На основе данных о среднем балле учащихся в параллели${r.period ? ` (${esc(r.period)})` : ""}</p>
       <div class="scr-card"><div class="scr-card-h"><b>Ваши места по предметам</b></div>${subs.map(subjectRow).join("")}</div>`;
   }
+  const savedNames = new Set(ratingHistory().flatMap((entry) => Object.keys(entry.s || {})));
+  const liveNames = new Set(subs.map((sub) => sub.name));
+  const savedSubjects = [...savedNames].filter((name) => !liveNames.has(name)).map((name) => {
+    const entry = subjectPlaceShown(name, null, 1);
+    return entry ? `<div class="srow"><span class="dia sm s">${entry.place}</span><span class="sn">${esc(name)}</span>${savedPlaceDate(entry)}</div>` : "";
+  }).join("");
+  if (savedSubjects) h += `<div class="scr-card"><div class="scr-card-h"><b>Последние сохранённые места по предметам</b></div>${savedSubjects}</div>`;
   return { html: h, theme: "blue" };
 }
 function subjectRow(x) {
@@ -2559,17 +2593,24 @@ function subjectCard(name, list) {
   const right = tile
     ? `<div class="atile ${mood(rs.mood)}">${chg}<strong>${esc(avg)}</strong><small>Ср. балл</small><div class="aadv">${adv.short}</div><div class="alab">можно повысить</div></div>`
     : `<div class="avg2"><strong>${esc(avg)}</strong><small>Ср. балл</small></div>`;
-  const bar = rs && (rs.classPlace || rs.place) ? `<div class="sbar">${rs.classPlace ? `<span class="dia sm">${rs.classPlace}</span><span class="sl">рейтинг<br>в классе</span>` : ""}${rs.place ? `<span class="dia sm s">${rs.place}</span><span class="sl">рейтинг<br>в параллели</span>` : ""}</div>` : "";
+  const classPlace = subjectPlaceShown(name, rs?.classPlace, 0);
+  const parallelPlace = subjectPlaceShown(name, rs?.place, 1);
+  const bar = classPlace || parallelPlace ? `<div class="sbar">
+    ${classPlace ? `<span class="dia sm">${classPlace.place}</span><span class="sl">рейтинг<br>в классе${savedPlaceDate(classPlace)}</span>` : ""}
+    ${parallelPlace ? `<span class="dia sm s">${parallelPlace.place}</span><span class="sl">рейтинг<br>в параллели${savedPlaceDate(parallelPlace)}</span>` : ""}
+  </div>` : "";
   return `<div class="scard ${mood(rs?.mood)} tap" role="button" tabindex="0" data-open-subject="${esc(name)}" aria-label="${esc(name)}: подробности"><i class="wm" aria-hidden="true">${originalSubjectIcon(name)}</i>
     <div class="sc-main"><div class="sc-left"><div class="sc-name">${esc(name)}</div>${chipsRow(list)}</div>${right}</div>${bar}</div>`;
 }
 function ratingPlaques(withPast = true) {
   const r = ratingData();
-  if (!r || !(r.class?.place || r.parallel?.place || r.classPreview?.length || r.parallelPreview?.length)) return "";
-  const one = (side, preview, kind, label, key) => (side?.place || preview?.length)
-    ? `<button class="plq" data-open-rating><span class="${kind}">${side?.place ? esc(side.place) : ratingLock()}</span><b>Рейтинг<br>${label}${withPast && side?.place ? pastLine(side.place, (e) => e[key]) : ""}</b></button>`
+  if (!r) return "";
+  const classPlace = classPlaceShown(r), parallelPlace = parallelPlaceShown(r);
+  if (!(classPlace || parallelPlace || r.classPreview?.length || r.parallelPreview?.length)) return "";
+  const one = (entry, preview, kind, label, key) => (entry || preview?.length)
+    ? `<button class="plq" data-open-rating><span class="${kind}">${entry ? entry.place : ratingLock()}</span><b>Рейтинг<br>${label}${entry?.date ? savedPlaceDate(entry) : withPast && entry ? pastLine(entry.place, (e) => e[key]) : ""}</b></button>`
     : "";
-  return `<div class="plaques">${one(r.class, r.classPreview, "dia", "в классе", "c")}${one(r.parallel, r.parallelPreview, "dia s", "в параллели", "p")}</div>`;
+  return `<div class="plaques">${one(classPlace, r.classPreview, "dia", "в классе", "c")}${one(parallelPlace, r.parallelPreview, "dia s", "в параллели", "p")}</div>`;
 }
 
 // Окно предмета: соседи в рейтинге, средний балл с подсказкой сайта и все оценки по предмету

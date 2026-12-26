@@ -1021,6 +1021,16 @@ class RatingTests(unittest.TestCase):
         self.assertEqual(len(core.update_rating_history(path, r, date(2026, 12, 2))), 1)   # новый период — история заново
         self.assertEqual(core.update_rating_history(path, None, date(2026, 12, 3)), [])
 
+    def test_partial_rating_does_not_remove_saved_places_from_the_same_day(self):
+        path = self.data / "rating-history.json"
+        date_seen = date(2026, 11, 10)
+        before = core.update_rating_history(path, self.parse(), date_seen)[0]
+        partial = {"period": "1 триместр", "subjects": [{"name": "Рус. язык", "place": 6}]}
+        after = core.update_rating_history(path, partial, date_seen)[0]
+        self.assertEqual((after["c"], after["p"]), (before["c"], before["p"]))
+        self.assertEqual(after["s"]["Рус. язык"][:2], [4, 6])
+        self.assertEqual(core.matching_rating_history(path, {"period": "2 триместр"}), [])
+
     def test_sync_publishes_place_history(self):
         self.assertTrue(core.setup_login(self.data, "kate", "secret", base=self.base)[0])
         payload = self.sync()
