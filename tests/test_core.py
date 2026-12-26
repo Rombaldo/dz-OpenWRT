@@ -593,8 +593,8 @@ class StudyInfoTests(unittest.TestCase):
 
     def test_student_school_and_class_are_read_from_the_page(self):
         student, groups = core.parse_student(STATE_HTML, self.IDS)
-        self.assertEqual(student, {"name": "Аня", "school": 'МБОУ "Школа № 1"', "class": "5А", "avatarUrl": ""})   # кавычки в названии школы целы
-        self.assertNotIn("Тестова", json.dumps(student, ensure_ascii=False))                        # фамилию не храним
+        self.assertEqual(student, {"name": "Аня", "school": 'МБОУ "Школа № 1"', "class": "5А", "avatarUrl": "", "profileName": "Аня Тестова"})   # кавычки в названии школы целы
+        self.assertNotIn("Тестова", student["name"])  # полное имя используется только в профиле
         self.assertEqual([(g["year"], g["className"]) for g in groups], [(2026, "5А"), (2025, "4А")])   # внеурочка не попала
         self.assertEqual([p["number"] for p in groups[0]["periods"]], [0, 1, 2])
 
@@ -720,7 +720,9 @@ class StudyInfoTests(unittest.TestCase):
             self.assertEqual(oct(os.stat(self.data / f).st_mode)[-3:], "600", f)
         saved = json.loads(self.out.read_text())
         self.assertEqual(saved["years"][0]["label"], "2026/2027")
-        self.assertNotIn("Тестова", self.out.read_text())
+        published_student = json.loads(self.out.read_text())["student"]
+        self.assertEqual(published_student["name"], "Аня")
+        self.assertEqual(published_student["profileName"], "Аня Тестова")
 
     def test_sync_does_not_ask_for_study_info_too_often(self):
         self.assertTrue(core.setup_login(self.data, "kate", "secret", base=self.base)[0])

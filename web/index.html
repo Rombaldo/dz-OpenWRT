@@ -1182,6 +1182,34 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) .setup > .hero-art { background-image: url("dnevnik-native-login-night.png"); }
   }
+  .profile-avatar-line { position: relative; }
+  .profile-add {
+    position: absolute; top: 50%; left: calc(100% + min(5vw, 20px)); transform: translateY(-50%);
+    display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%;
+    color: var(--original-blue); background: var(--original-surface);
+  }
+  .profile-add::before { content: ""; width: 19px; height: 19px; background: currentColor;
+    mask: url("dnevnik-profile-add.svg") center / contain no-repeat; }
+  .profile-hero .profile-plan { color: #d7e3f6; font-size: 16px; }
+  .profile-pro {
+    width: 100%; min-height: 49px; margin-top: 44px; border: 0; border-radius: 12px;
+    background: linear-gradient(110deg,#007aff,#5398ef); color: #fff; font-size: 18px; font-weight: 700;
+  }
+  .profile-icon.qr { --profile-icon: url("dnevnik-profile-qr.svg"); }
+  .profile-icon.restore { --profile-icon: url("dnevnik-profile-restore.svg"); }
+  .profile-icon.exit { --profile-icon: url("dnevnik-profile-exit.svg"); }
+  .profile-sub {
+    background: var(--android-panel, var(--bg)); color: var(--original-text); padding-inline: 16px;
+  }
+  .profile-sub .scr-top { background: var(--original-surface); }
+  .profile-sub .scr-back { color: var(--android-muted, #91a5bf); }
+  .profile-sub .scr-title { text-align: left; padding-right: 0; }
+  .profile-sub .set-card { background: var(--original-surface); color: var(--original-text); }
+  .profile-sub .set-card > :first-child { margin-top: 0; }
+  .profile-sub .profile-notifications .set-card > h2:first-child { display: none; }
+  .profile-sub .profile-topics { width: 100%; min-height: 48px; }
+  .profile-sub .setbtn[href] { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .profile-sub .profile-pay-info { background: linear-gradient(#0a53bc,#070a49); color: white; }
 </style>
 </head>
 <body>
@@ -1690,7 +1718,7 @@ async function loadPush() {
     pushState.events = e.ok ? e.events || [] : [];
   }
   pushState.loaded = true; pushState.loading = false;
-  if (showSettings) render();
+  if (showSettings || screens.at(-1)?.kind === "notifications") render();
 }
 async function enablePush() {
   pushState.busy = true; pushState.msg = null; render();
@@ -1729,7 +1757,7 @@ async function savePushPrefs() {
 const DIAG_WAIT_MS = 60000;
 let diagWaiter = null;
 const DIAG_STEPS = [["env", "Браузер и адрес"], ["perm", "Разрешение на уведомления"], ["sub", "Устройство подключено к дневнику"], ["test", "Тестовое уведомление дошло"]];
-const diagSet = (k, state, note = "") => { const s = pushState.diag.find((x) => x[0] === k); if (s) { s[2] = state; s[3] = note; } if (showSettings) render(); };
+const diagSet = (k, state, note = "") => { const s = pushState.diag.find((x) => x[0] === k); if (s) { s[2] = state; s[3] = note; } if (showSettings || screens.at(-1)?.kind === "notifications") render(); };
 const diagPause = (ms = 450) => new Promise((r) => setTimeout(r, ms));
 if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.dnevnik === "push" && e.data.tag === "test" && diagWaiter) diagWaiter(); });
 async function testPush() {
@@ -2149,22 +2177,61 @@ function bindImportantDays() {
   }, { passive: true });
 }
 
+const officialProfile = "dnvdeeplink://parent/user";
+const profileRow = (kind, icon, label) => `<button type="button" class="profile-row" data-profile-section="${kind}">
+  <i class="profile-icon ${icon}" aria-hidden="true"></i><span>${label}</span></button>`;
+
 function viewProfile() {
-  const person = data?.student?.name || config.name || "Мой дневник";
+  const person = data?.student?.profileName || data?.student?.name || config.name || "Мой дневник";
+  const canLogout = !window.__DATA__ && data?.status && !data.status.needLogin;
   return [`<section class="profile-hero" aria-label="Профиль">
     <h1 class="visually-hidden">Профиль</h1>
-    ${studentAvatar("profile-avatar")}
+    <div class="profile-avatar-line">${studentAvatar("profile-avatar")}
+      <a class="profile-add" href="${officialProfile}" aria-label="Изменить фото профиля"></a>
+    </div>
     <h2>${esc(person)}</h2>
-    ${data?.student?.school ? `<p>${esc(data.student.school)}</p>` : ""}
+    <p class="profile-plan">Базовая версия</p>
+    <button class="profile-pro" type="button" data-profile-section="pro">Получить доступ к ПРО-подписке</button>
     </section>
     <div class="profile-body"><div class="profile-group">
-      ${window.__DATA__ ? "" : '<button type="button" class="profile-row" data-profile-section="notifications"><i class="profile-icon bell"></i><span>Уведомления</span></button>'}
-      ${!window.__DATA__ && data?.status && !data.status.needLogin ? '<button type="button" class="profile-row" data-profile-section="account"><i class="profile-icon person"></i><span>Аккаунт</span></button>' : ""}
-      <button type="button" class="profile-row" data-profile-settings><i class="profile-icon theme"></i><span>Настройки и темная тема</span></button>
+      ${profileRow("notifications", "bell", "Уведомления")}
+      ${profileRow("accounts", "person", "Связанные аккаунты")}
+      <button type="button" class="profile-row" data-profile-settings><i class="profile-icon theme" aria-hidden="true"></i><span>Настройки и темная тема</span></button>
+      ${profileRow("qr", "qr", "QR-код для входа")}
     </div><div class="profile-group">
-      <a class="profile-row" href="https://support.dnevnik.ru/" target="_blank" rel="noopener noreferrer"><i class="profile-icon help"></i><span>Поддержка</span></a>
-      <a class="profile-row" href="https://support.dnevnik.ru/30" target="_blank" rel="noopener noreferrer"><i class="profile-icon policy"></i><span>Политика конфиденциальности</span></a>
+      ${profileRow("support", "help", "Поддержка")}
+      <a class="profile-row" href="https://support.dnevnik.ru/30" target="_blank" rel="noopener noreferrer"><i class="profile-icon policy" aria-hidden="true"></i><span>Политика конфиденциальности</span></a>
+    </div><div class="profile-group">
+      ${profileRow("restore", "restore", "Восстановить подписку")}
+      ${canLogout ? '<button type="button" class="profile-row" data-change-login><i class="profile-icon exit" aria-hidden="true"></i><span>Выйти из аккаунта</span></button>' : ""}
     </div></div>`, ""];
+}
+
+function profileScreen({ kind }) {
+  const openApp = `<a class="setbtn main" href="${officialProfile}">Открыть Дневник.ру</a>`;
+  const person = data?.student?.profileName || data?.student?.name || config.name || "Мой дневник";
+  const page = (title, body) => ({ html: scrTop(title) + body, theme: "profile-sub" });
+  switch (kind) {
+    case "notifications":
+      return page("Уведомления", `<div class="profile-notifications">${notifyCard()}</div>`);
+    case "accounts":
+      return page("Связанные аккаунты", `<div class="set-card"><h2>Все аккаунты</h2>
+        <div class="setrow">${studentAvatar("important-initial")}<div class="lbl"><small>Основной аккаунт</small>${esc(person)}</div></div>
+        <p class="hint">Связанные аккаунты управляются в официальном приложении.</p>${openApp}</div>`);
+    case "support":
+      return page("Поддержка", `<div class="set-card"><label for="support-topic">ТЕМА ОБРАЩЕНИЯ</label>
+        <select id="support-topic" class="pw profile-topics"><option value="">Выберите тему</option>
+          ${["Восстановление доступа", "Дети", "Общее", "Подписка", "Проблемы с ДЗ", "Рейтинг", "Уведомления"].map((topic) => `<option>${topic}</option>`).join("")}</select>
+        <a class="setbtn main" data-profile-support-mail href="mailto:team@company.dnevnik.ru">Написать в поддержку</a>
+        <a class="setbtn" href="https://support.dnevnik.ru/" target="_blank" rel="noopener noreferrer">Открыть поддержку Дневник.ру</a></div>`);
+    case "qr":
+      return page("QR-код для входа", `<div class="set-card"><p>Получите QR-код для входа в официальном приложении Дневник.ру.</p>${openApp}</div>`);
+    case "restore":
+      return page("Восстановить подписку", `<div class="set-card"><p>Откройте официальный Дневник.ру и выберите «Восстановить подписку» в профиле.</p>${openApp}</div>`);
+    case "pro":
+      return page("ПРО-подписка", `<div class="set-card profile-pay-info"><h2>ПРО-подписка</h2>
+        <p>Оформить и проверить подписку можно в официальном Дневник.ру.</p>${openApp}</div>`);
+  }
 }
 
 // ---------- Рейтинг и подробности оценок: данные, которые Дневник.ру сам показывает ученику (роутер их не угадывает и закрытое подпиской не берёт) ----------
@@ -2347,7 +2414,7 @@ function popScreens(depth) {
   if (screens.length <= depth) return;
   const el = $("#screen");
   if (el.innerHTML) {                                                       // уходящий экран уезжает вправо, под ним уже новый
-    const g = el.cloneNode(true); g.removeAttribute("id"); g.classList.remove("push"); g.classList.add("scr-ghost");
+    const g = el.cloneNode(true); g.removeAttribute("id"); g.classList.remove("push"); g.classList.add("scr-ghost"); g.inert = true; g.setAttribute("aria-hidden", "true");
     document.body.appendChild(g); g.scrollTop = el.scrollTop;
     setTimeout(() => g.remove(), 300);
   }
@@ -2372,7 +2439,7 @@ function renderScreen(anim = "") {
   document.body.classList.toggle("has-screen", !!sc);
   if (!sc || !data) { el.innerHTML = ""; el.className = ""; delete el.dataset.sig; return; }
   const top = el.scrollTop, same = el.dataset.sig === JSON.stringify(sc);
-  const parts = { rating: ratingScreen, board: boardScreen, subject: subjectScreen, lesson: lessonScreen, photo: photoScreen, cls: clsScreen }[sc.t](sc);
+  const parts = { rating: ratingScreen, board: boardScreen, subject: subjectScreen, lesson: lessonScreen, photo: photoScreen, cls: clsScreen, profile: profileScreen }[sc.t](sc);
   el.className = `scr scr-${sc.t} ${parts.theme || ""} ${anim}`;
   el.innerHTML = parts.html;
   el.dataset.sig = JSON.stringify(sc);
@@ -3094,10 +3161,17 @@ document.addEventListener("click", (e) => {
     else { showSettings = false; render(); window.scrollTo(0, 0); }
     return;
   }
+  const supportMail = e.target.closest("[data-profile-support-mail]");
+  if (supportMail) {
+    const topic = $("#support-topic")?.value;
+    supportMail.href = "mailto:team@company.dnevnik.ru" + (topic ? `?subject=${encodeURIComponent(topic)}` : "");
+    return;
+  }
   const profileSection = e.target.closest("[data-profile-section]");
   if (profileSection) {
-    $("#gear").click();
-    document.getElementById(profileSection.dataset.profileSection)?.scrollIntoView();
+    const kind = profileSection.dataset.profileSection;
+    openScreen({ t: "profile", kind });
+    if (kind === "notifications" && !pushState.loaded && !pushState.loading) loadPush();
     return;
   }
   if (e.target.closest("[data-profile-settings]")) { $("#gear").click(); return; }

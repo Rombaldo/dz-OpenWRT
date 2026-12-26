@@ -145,6 +145,26 @@ class MotionTests(MarksUiBase):
         self.assertTrue(page.get_by_role("heading", name="Профиль").is_visible())
         self.assertEqual(self.errors, [])
 
+    def test_profile_sections_open_and_return_to_profile(self):
+        page = self.open()
+        page.emulate_media(reduced_motion="reduce")
+        page.locator('nav [data-tab="profile"]').click()
+        for kind, title in (
+            ("notifications", "Уведомления"), ("accounts", "Связанные аккаунты"),
+            ("qr", "QR-код для входа"), ("support", "Поддержка"),
+            ("restore", "Восстановить подписку"), ("pro", "ПРО-подписка"),
+        ):
+            with self.subTest(section=kind):
+                page.locator(f'[data-profile-section="{kind}"]').click()
+                self.assertEqual(page.locator("#screen h1").inner_text(), title)
+                page.locator("#screen [data-scr-back]").click()
+                page.locator("#screen h1").wait_for(state="hidden")
+        page.locator("[data-profile-settings]").click()
+        page.get_by_role("heading", name="Настройки и темная тема", exact=True).wait_for()
+        page.go_back()
+        page.locator(".profile-hero").wait_for()
+        self.assertEqual(self.errors, [])
+
     def test_page_slides_in_the_direction_of_the_tab_change(self):
         page = self.open(tab="hw")
         page.click('nav.tabs button[data-tab="plan"]')
