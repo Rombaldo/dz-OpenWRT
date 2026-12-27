@@ -868,7 +868,7 @@ def fetch_teachers(client, ids, history, old=None, now=None):
 
 # ---------------------------------------------------------------- выход из аккаунта
 LOGOUT_FILES = ["session.json", "credentials.json", "ids.json", "history.json", "student.json", "years.json", "teachers.json", "rating.json", "marks.json", "rating-history.json",
-                "login-state.json"]
+                "rating-check.json", "login-state.json"]
 BACKUP_KEEP = 24 * 3600        # после выхода прежний вход можно вернуть в течение суток
 LOGOUT_MIN_WAIT = 2            # второе подтверждение раньше, чем через 2 секунды, не принимается
 LOGOUT_MAX_WAIT = 120          # и позже, чем через 2 минуты, тоже
@@ -1069,7 +1069,7 @@ def read_json(path, default):
         return default
 
 
-def public_payload(history, updated_at, status, cfg=None, version=None, student=None, years=None, teachers=None, rating=None, mark_info=None, rating_history=None):
+def public_payload(history, updated_at, status, cfg=None, version=None, student=None, years=None, teachers=None, rating=None, mark_info=None, rating_history=None, rating_check=None):
     days = [history[k] for k in sorted(history)]
     out = {"updatedAt": updated_at, "days": days, "status": status, "config": cfg or {}}
     if student:
@@ -1079,7 +1079,13 @@ def public_payload(history, updated_at, status, cfg=None, version=None, student=
     if teachers and teachers.get("bySubject"):
         out["teachers"] = teachers["bySubject"]
     if rating:
-        out["rating"] = dict(rating, history=rating_history[-60:]) if rating_history else rating
+        out["rating"] = dict(rating)
+        if rating_history:
+            out["rating"]["history"] = rating_history[-60:]
+        if rating_check and rating_check["result"] == "error":
+            out["rating"]["stale"] = True
+    if rating_check:
+        out["ratingCheck"] = rating_check
     if mark_info:
         ids_now = {m.get("id") for d in history.values() for l in d["lessons"] for m in l.get("marks") or []}
         info = {k: {a: b for a, b in v.items() if a != "at"} for k, v in mark_info.items() if k in ids_now}
@@ -1137,12 +1143,14 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
     rating = read_json(rating_path, None)
     rhist_path = data_dir / "rating-history.json"
     rating_history = matching_rating_history(rhist_path, rating)
+    rating_check_path = data_dir / "rating-check.json"
+    rating_check = read_json(rating_check_path, None)
     marks_file = read_json(marks_path, {})
     marks_store = marks_file.get("items") if isinstance(marks_file.get("items"), dict) else {}
 
     def fail(err, kind):
         status = {"needLogin": kind == "login", "error": str(err), "syncing": False, "canRestore": backup_available(data_dir)}
-        write_public(out_path, public_payload(history, updated_prev, status, cfg, version, student, years, teachers, rating, marks_store, rating_history))
+        write_public(out_path, public_payload(history, updated_prev, status, cfg, version, student, years, teachers, rating, marks_store, rating_history, rating_check))
 
     def relogin():
         """Заходит заново по сохранённому логину и паролю."""
@@ -1228,37 +1236,49 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
         pass
     # рейтинг и подробности оценок: рейтинг раз в час и сразу при новых оценках, подробности по 15 оценок за раз; сбой не мешает дневнику
     rating_age_h = (time.time() - rating_path.stat().st_mtime) / 3600 if rating_path.exists() else 1e9
-    rating_due = history_changed or rating_age_h >= RATING_EVERY_HOURS or (
+    rating_due = history_changed or rating_age_h >= RATING_EVERY_HOURS or (rating and not rating_check) or (
         bool(rating) and rating.get("format") != RATING_FORMAT
     )
     marks_due = bool(marks_pending(history, marks_store, time.time()))
     if rating_due or marks_due or marks_file.get("v") != MARKS_FORMAT:
+        ids = read_json(ids_path, None)
+        site = Client(jar, base=base)
         try:
-            ids = read_json(ids_path, None)
-            site = Client(jar, base=base)
             gid = current_group(site, ids)
-            if rating_due and gid:
-                names = {l["subjectId"]: l["subject"] for d in history.values() for l in d["lessons"] if l.get("subjectId")}
-                new_rating = fetch_rating(site, ids, names, gid) or {}     # {}: сайт рейтинг не отдаёт; повторим в обычный срок
-                if new_rating:
-                    new_rating["format"] = RATING_FORMAT
-                if new_rating != (rating or {}) or not rating_path.exists():
-                    write_private(rating_path, json.dumps(new_rating, ensure_ascii=False))
-                else:
-                    os.utime(rating_path)
-                rating = new_rating or None
-                rating_history = update_rating_history(rhist_path, rating, today)
+        except Exception:
+            gid = None
+        if rating_due:
+            result = "error"
+            if gid:
+                try:
+                    names = {l["subjectId"]: l["subject"] for d in history.values() for l in d["lessons"] if l.get("subjectId")}
+                    new_rating = fetch_rating(site, ids, names, gid) or {}
+                    if new_rating:
+                        new_rating["format"] = RATING_FORMAT
+                    if new_rating != (rating or {}) or not rating_path.exists():
+                        write_private(rating_path, json.dumps(new_rating, ensure_ascii=False))
+                    else:
+                        os.utime(rating_path)
+                    rating = new_rating or None
+                    rating_history = update_rating_history(rhist_path, rating, today)
+                    places = rating_snapshot(new_rating, today)
+                    has_place = places.get("c") or places.get("p") or any(any(row[:2]) for row in (places.get("s") or {}).values())
+                    result = "available" if has_place else "unavailable"
+                except Exception:
+                    pass
+            rating_check = {"checkedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "result": result}
+            write_private(rating_check_path, json.dumps(rating_check))
+        try:
             if gid:
                 fetch_mark_details(site, ids, gid, history, marks_store)
             write_private(marks_path, json.dumps({"v": MARKS_FORMAT, "items": marks_store}, ensure_ascii=False))
         except Exception:
-            if rating_due and rating:
-                rating = dict(rating, stale=True)
+            pass
     age_h = (time.time() - session_path.stat().st_mtime) / 3600 if session_path.exists() else 1e9
     if relogged or age_h >= session_save_hours:
         write_private(session_path, json.dumps(jar_to_list(jar, also=extra), ensure_ascii=False))
     payload = public_payload(history, datetime.now().isoformat(timespec="seconds"),
-                             {"needLogin": False, "error": None, "syncing": False, "canRestore": False}, cfg, version, student, years, teachers, rating, marks_store, rating_history)
+                             {"needLogin": False, "error": None, "syncing": False, "canRestore": False}, cfg, version, student, years, teachers, rating, marks_store, rating_history, rating_check)
     write_public(out_path, payload)
     return payload
 
@@ -1279,4 +1299,5 @@ def rebuild(data_dir, out_path, config_path=None, version_path=None):
     write_public(out_path, public_payload(history, updated, status, cfg, version, read_json(data_dir / "student.json", None),
                                           read_json(data_dir / "years.json", None), read_json(data_dir / "teachers.json", None),
                                           rating, (read_json(data_dir / "marks.json", {}) or {}).get("items"),
-                                          matching_rating_history(data_dir / "rating-history.json", rating)))
+                                          matching_rating_history(data_dir / "rating-history.json", rating),
+                                          read_json(data_dir / "rating-check.json", None)))

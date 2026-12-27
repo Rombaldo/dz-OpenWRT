@@ -919,10 +919,12 @@ class RatingTests(unittest.TestCase):
         self.assertTrue(core.setup_login(self.data, "kate", "secret", base=self.base)[0])
         payload = self.sync()
         self.assertEqual(payload["rating"]["class"]["place"], 3)
+        self.assertEqual(payload["ratingCheck"]["result"], "available")
+        self.assertIsNotNone(datetime.fromisoformat(payload["ratingCheck"]["checkedAt"]).tzinfo)
         self.assertEqual(payload["markInfo"]["9001"]["cm"][0], ["5", 18, "Good"])
         self.assertNotIn("at", payload["markInfo"]["9001"])
         self.assertEqual(payload["days"][0]["lessons"][0]["marks"][0]["id"], "9001")     # номер оценки сохранён в дневнике
-        for f in ("rating.json", "marks.json"):
+        for f in ("rating.json", "rating-check.json", "marks.json"):
             self.assertEqual(oct(os.stat(self.data / f).st_mode)[-3:], "600", f)
         rating_text = json.dumps(payload["rating"], ensure_ascii=False)
         for foreign in ("Чужая", "example.org", "Тестова"):
@@ -986,6 +988,26 @@ class RatingTests(unittest.TestCase):
         payload = self.sync()
         self.assertNotIn("rating", payload)
         self.assertEqual(self.requests_to("/ratings/feed-widget"), [])                   # {} свежий: час не прошёл
+
+    def test_rating_check_distinguishes_unavailable_places_from_a_failed_request(self):
+        self.assertTrue(core.setup_login(self.data, "kate", "secret", base=self.base)[0])
+        self.sync()
+        old = time.time() - 2 * 3600
+        os.utime(self.data / "rating.json", (old, old))
+        with patch.object(core, "fetch_rating", side_effect=RuntimeError("test")):
+            failed = self.sync()
+        self.assertEqual(failed["ratingCheck"]["result"], "error")
+        self.assertTrue(failed["rating"]["stale"])
+        core.rebuild(self.data, self.out)
+        saved = json.loads(self.out.read_text())
+        self.assertEqual(saved["ratingCheck"], failed["ratingCheck"])
+        self.assertTrue(saved["rating"]["stale"])
+
+        with patch.object(core, "fetch_rating", return_value={"period": "1 триместр", "subjects": []}):
+            preview = self.sync()
+        self.assertEqual(preview["ratingCheck"]["result"], "unavailable")
+        self.assertNotIn("stale", preview["rating"])
+        self.assertIn("rating-check.json", core.LOGOUT_FILES)
 
     def test_rebuild_and_failed_sync_keep_the_rating_and_details(self):
         self.assertTrue(core.setup_login(self.data, "kate", "secret", base=self.base)[0])

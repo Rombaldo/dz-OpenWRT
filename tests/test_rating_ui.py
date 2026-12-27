@@ -56,6 +56,53 @@ class RatingUiTests(MarksUiBase):
         self.assertIn("14 декабря", page.locator("#screen .plq").first.inner_text())
         self.assertEqual(self.errors, [])
 
+    def test_rating_settings_control_the_important_card_and_saved_places_separately(self):
+        data = page_data()
+        data["rating"]["parallel"] = None
+        data["rating"]["history"] = [{"d": "2026-12-14", "p": 34}]
+        data["ratingCheck"] = {"checkedAt": "2026-12-27T00:05:00+00:00", "result": "available"}
+        page = self.open(data=data, tab="hw")
+        tabs = page.locator("nav.tabs")
+        tabs.locator('[data-tab="hw"]').click()
+        self.assertIn("В параллели 34", page.locator(".rating-saved-summary").inner_text())
+        self.assertIn("Есть актуальные места", page.locator(".rating-check").inner_text())
+        self.assertEqual(page.locator(".rating-check time").get_attribute("datetime"), data["ratingCheck"]["checkedAt"])
+
+        tabs.locator('[data-tab="profile"]').click()
+        page.locator("[data-profile-settings]").click()
+        page.get_by_role("switch", name="Показывать рейтинг во «Важном»").click()
+        page.locator("[data-settings-close]").click()
+        tabs.locator('[data-tab="hw"]').click()
+        self.assertEqual(page.locator(".important-rating, .rating-check").count(), 0)
+        tabs.locator('[data-tab="marks"]').click()
+        self.assertIn("34", page.locator(".plq").last.inner_text())
+
+        tabs.locator('[data-tab="profile"]').click()
+        page.locator("[data-profile-settings]").click()
+        page.get_by_role("switch", name="Показывать последнее доступное место").click()
+        page.locator("[data-settings-close]").click()
+        tabs.locator('[data-tab="marks"]').click()
+        self.assertEqual(page.locator(".plq .dia").first.inner_text(), str(data["rating"]["class"]["place"]))
+        self.assertNotIn("34", page.locator(".plq .dia").all_inner_texts())
+        page.reload()
+        page.wait_for_function("JSON.parse(localStorage.settings).showSavedRating === false")
+        tabs.locator('[data-tab="hw"]').click()
+        self.assertEqual(page.locator(".important-rating, .rating-check").count(), 0)
+        self.assertEqual(self.errors, [])
+
+    def test_failed_rating_check_displays_saved_numbers_only_as_history(self):
+        data = page_data()
+        data["rating"]["stale"] = True
+        data["rating"]["history"] = [{"d": "2026-12-14", "c": 21}]
+        data["ratingCheck"] = {"checkedAt": "2026-12-27T00:05:00+00:00", "result": "error"}
+        page = self.open(data=data, tab="hw")
+        page.locator('nav.tabs [data-tab="hw"]').click()
+        self.assertIn("Не удалось обновить рейтинг", page.locator(".rating-check").inner_text())
+        self.assertEqual(page.locator(".important-place").count(), 0)
+        self.assertIn("В классе 21", page.locator(".rating-saved-summary").inner_text())
+        self.assertIn("14 декабря", page.locator(".rating-saved-summary").inner_text())
+        self.assertEqual(self.errors, [])
+
     def test_marks_tab_shows_plaques_cards_hint_tile_and_streak(self):
         page = self.open()
         self.assertEqual([x.strip().split()[0] for x in page.eval_on_selector_all(".plq", "e => e.map(x => x.innerText)")], [str(page_data()["rating"]["class"]["place"]), "35"])

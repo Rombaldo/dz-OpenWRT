@@ -1087,7 +1087,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     color: var(--android-muted); border: 0; background: none; box-shadow: none; font-size: 24px; padding: 0 12px;
   }
   .native-rating-switch { margin-top: 20px; }
-  .native-rating-switch .setrow { padding: 0; }
+  .native-rating-switch .setrow { padding: 10px 0; }
   .native-rating-switch .lbl { font-weight: 400; }
   .native-rating-switch .sw { width: 52px; min-width: 52px; height: 32px; }
   .native-rating-switch .sw::after { top: 4px; left: 4px; width: 24px; height: 24px; box-shadow: none; }
@@ -1227,7 +1227,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     width: 100%; height: 100%; display: block; border-radius: 50%; overflow: hidden;
     background: url("dnevnik-native-avatar.png") center / cover no-repeat;
   }
-  .rating-stale { margin: 8px 16px; font-size: 13px; }
+  .rating-check { margin: 8px 4px; color: var(--android-muted); font-size: 13px; }
   .rating-saved-date { display: block; font-size: 11px; font-weight: 400; line-height: 1.15; opacity: .85; }
   .important-rating .rating-saved-summary {
     display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline;
@@ -1386,7 +1386,8 @@ const store = {
 };
 
 // ---------- Настройки (хранятся на самом устройстве, у каждого телефона свои) ----------
-const DEFAULTS = { theme: "auto", scale: 1, swipe: true, hwMode: "feed", showPast: false, teachers: true, showRating: true, startTab: "hw" };
+const DEFAULTS = { theme: "auto", scale: 1, swipe: true, hwMode: "feed", showPast: false, teachers: true, showRating: true,
+  showImportantRating: true, showSavedRating: true, startTab: "hw" };
 const CHOICES = {
   theme: ["auto", "light", "dark"], scale: [0.8, 0.9, 1, 1.1, 1.2], hwMode: ["feed", "pages"], startTab: ["hw", "marks", "plan", "homework"],
 };
@@ -1951,7 +1952,10 @@ function settingsView() {
   return `<div class="settings"><div class="settings-native-header">
     <button class="back" data-settings-close aria-label="Назад">${nativeIcon("back")}</button><h1>Настройки и темная тема</h1></div>
     <div class="set-hero">${schoolScene()}</div>
-    <div class="set-card native-rating-switch">${setSwitch("showRating", "Показывать рейтинг")}</div>
+    <div class="set-card native-rating-switch"><h2>Рейтинг</h2>
+      ${setSwitch("showRating", "Показывать рейтинг")}
+      ${setSwitch("showImportantRating", "Показывать рейтинг во «Важном»")}
+      ${setSwitch("showSavedRating", "Показывать последнее доступное место", "Если Дневник.ру не вернул свежее место.")}</div>
     <h2 class="settings-theme-heading">Тема оформления</h2>
     <div class="native-themes" role="group" aria-label="Тема оформления">${themes.map(([key, title]) =>
       `<button type="button" class="native-theme" data-set="theme" data-val="${key}" aria-pressed="${settings.theme === key}">
@@ -2148,10 +2152,12 @@ function viewHw() {
 
 let importantDate;
 function viewImportant() {
-  const rating = ratingData();
+  const showRating = settings.showRating && settings.showImportantRating;
+  const rating = showRating ? ratingData() : null;
   const board = rating?.board || [];
   const neighbours = rating?.classPreview || (myRow(board) ? around(listFor(board, "class")) : []);
-  const classPlace = classPlaceShown(rating), parallelPlace = parallelPlaceShown(rating);
+  const classPlace = showRating ? classPlaceShown(rating) : null;
+  const parallelPlace = showRating ? parallelPlaceShown(rating) : null;
   const showingSaved = classPlace?.date || parallelPlace?.date;
   const rankingRows = neighbours.map((row) => {
     const rank = row[R_K] || (row[R_ME] ? classPlace?.place : null);
@@ -2177,7 +2183,7 @@ function viewImportant() {
     ${dayScheduleCard(day, today, mins, done)}</section>`).join("");
   return [`${studentContext()}<section class="important-hero" aria-label="Важное">
     ${ratingRows || savedSummary ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}${savedSummary}</button>` : ""}
-    ${rating?.stale ? '<p class="rating-stale">Рейтинг не обновился. Показаны сохранённые данные.</p>' : ""}</section>
+    ${showRating ? ratingCheckNote() : ""}</section>
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
       <button type="button" data-important-step="-1" aria-label="Предыдущий день">${nativeIcon("prev")}</button>
@@ -2275,7 +2281,25 @@ function ratingAvatar(row) {
   const sprite = index === null ? "" : ` data-animal="${id}" style="--animal-x:${(index % 8) * 100 / 7}%;--animal-y:${Math.floor(index / 8) * 100 / 7}%"`;
   return `<i class="original-anonymous" aria-hidden="true"${sprite}></i>`;
 }
-const ratingData = () => settings.showRating ? data?.rating || null : null;
+function ratingData() {
+  const rating = settings.showRating ? data?.rating : null;
+  return rating?.stale ? { period: rating.period, history: rating.history, stale: true } : rating || null;
+}
+const ratingCheckLabels = {
+  available: "Есть актуальные места.",
+  unavailable: "Дневник.ру не вернул свежие места.",
+  error: "Не удалось обновить рейтинг.",
+};
+const ratingCheckTime = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+function ratingCheckNote(className = "rating-check") {
+  const check = data?.ratingCheck;
+  const date = new Date(check?.checkedAt ?? NaN);
+  const message = ratingCheckLabels[check?.result];
+  if (!message || Number.isNaN(date.getTime())) {
+    return ratingData()?.stale ? `<p class="${className}">Не удалось обновить рейтинг.</p>` : "";
+  }
+  return `<p class="${className}">Проверка рейтинга <time datetime="${esc(check.checkedAt)}">${esc(ratingCheckTime.format(date))}</time>. ${message}</p>`;
+}
 const ratingFor = (name) => (ratingData()?.subjects || []).find((x) => x.name === name) || null;
 const fmtChange = (c) => String(c || "").replace(/^([+-])/, "$1 ");
 const downChange = (c) => String(c || "").startsWith("-");
@@ -2333,6 +2357,7 @@ function boardRows(rows, mode, myCls, classes, scaleRows = rows) {          // �
 const ratingHistory = () => ratingData()?.history || [];
 function displayedPlace(current, get) {
   if (Number.isInteger(current) && current > 0) return { place: current };
+  if (!settings.showSavedRating) return null;
   const entry = [...ratingHistory()].reverse().find((item) => {
     const place = get(item);
     return Number.isInteger(place) && place > 0 && /^\d{4}-\d{2}-\d{2}$/.test(item.d);
@@ -2506,7 +2531,7 @@ function ratingScreen(sc) {
   if (view === "cls") return { html: h + classesView(), theme: "blue" };
   h += ratingPlaques(true);
   h += sparkChart();
-  if (r?.stale) h += '<p class="scr-note">Рейтинг не обновился. Показаны сохранённые данные.</p>';
+  h += ratingCheckNote("scr-note");
   const mini = (mode) => {
     const rows = r?.[mode === "class" ? "classPreview" : "parallelPreview"] || around(listFor(board, mode));
     return boardRows(rows, mode, (myRow(rows) || me)?.[R_C], classes);
