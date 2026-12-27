@@ -267,6 +267,7 @@ function renderScreen(anim = "", refresh = false) {
   if (!sc || !data) { el.innerHTML = ""; el.className = ""; delete el.dataset.sig; return; }
   const top = el.scrollTop, same = el.dataset.sig === JSON.stringify(sc);
   if (same && sc.t === "file" && !refresh) return;
+  if (pickerOpen && el.querySelector(".grade-sheet") && !refresh) return;
   const parts = { rating: ratingScreen, board: boardScreen, subject: subjectScreen, lesson: lessonScreen, photo: photoScreen,
     file: documentScreen, cls: clsScreen, profile: profileScreen, gradePicker: gradePickerScreen }[sc.t](sc);
   el.className = `scr scr-${sc.t} ${parts.theme || ""} ${anim}`;
@@ -481,11 +482,34 @@ function workAbbr(w) {
 function recentStrip() {
   const marks = allMarks().slice(0, 12);
   if (!marks.length) return "";
-  return `<h2 class="strip-h">Последние оценки</h2><div class="rstrip" data-mctx="recent">${marks.map((m) => `<div class="rtile2 tap" role="button" tabindex="0" data-mark="${esc(m.key)}" aria-label="Оценка ${esc(m.value)}, ${esc(m.subject)}: подробности">
+  return `<div class="recent-heading"><h2 class="strip-h">Последние оценки</h2><div class="recent-controls" hidden>
+    <button type="button" data-recent-step="-1" aria-label="Предыдущие оценки">${nativeIcon("prev")}</button>
+    <button type="button" data-recent-step="1" aria-label="Следующие оценки">${nativeIcon("next")}</button></div></div>
+    <div class="rstrip" data-mctx="recent">${marks.map((m) => `<div class="rtile2 tap" role="button" tabindex="0" data-mark="${esc(m.key)}" aria-label="Оценка ${esc(m.value)}, ${esc(m.subject)}: подробности">
     <span class="mark ${cls(m.value.split("/")[0])}">${esc(m.value)}</span><b>${esc(m.subject)}</b><small>${esc(workAbbr(m.work))}, за ${esc(shortDate(m.date))}</small></div>`).join("")}</div>`;
 }
 
-// ---------- Карточка оценки: как в приложении (когда выставлена, как справился класс, места по предмету, переход на урок и к оценкам по предмету) ----------
+let recentResize;
+function bindRecentMarks(position) {
+  recentResize?.disconnect();
+  const section = $(".important-marks");
+  if (!section) return;
+  const list = section.querySelector(".rstrip"), controls = section.querySelector(".recent-controls");
+  const update = () => {
+    controls.hidden = list.scrollWidth <= list.clientWidth + 1;
+    controls.firstElementChild.disabled = list.scrollLeft <= 1;
+    controls.lastElementChild.disabled = list.scrollLeft + list.clientWidth >= list.scrollWidth - 1;
+  };
+  list.scrollLeft = position;
+  update();
+  list.addEventListener("scroll", update, { passive: true });
+  if (typeof ResizeObserver !== "undefined") {
+    recentResize = new ResizeObserver(update);
+    recentResize.observe(list);
+  }
+}
+
+// ---------- Карточка оценки ----------
 let markKey = null, markList = [];
 const numMarks = (list) => list.map((m) => Number(String(m.value).trim().split("/")[0])).filter((x) => x >= 1 && x <= 5);
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);

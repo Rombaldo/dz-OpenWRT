@@ -174,9 +174,17 @@ async function load() {
     return render();
   }
   try {
-    const r = await fetch("cgi-bin/data", { cache: "no-store" });
+    const request = window.dnevnikInitialData;
+    delete window.dnevnikInitialData;
+    const r = await (request || fetch("cgi-bin/data", { cache: "no-store" }));
+    if (!r) throw new Error("Начальный запрос не удался");
     let body = null; try { body = await r.json(); } catch {}
-    if (r.status === 401 || body?.auth === true) { locked = true; data = null; config = {}; showSettings = false; await loadHint(); return render(); }   // нужен пароль семьи
+    if (r.status === 401 || body?.auth === true) {
+      locked = true; data = null; config = {}; showSettings = false;
+      render();
+      void loadHint();
+      return;
+    }
     if (!r.ok || !body) throw new Error(r.status);
     locked = false;
     data = body;
@@ -409,8 +417,10 @@ function render() {
   enterAnim = false;
   // При обновлении данные могут добавить дни выше видимой области.
   const position = diaryPosition($(".schedule-feed")) || savedDiaryPosition;
+  const recentPosition = $(".important-marks .rstrip")?.scrollLeft || 0;
   $("#main").innerHTML = (showSetup && !setupWait ? "" : statusBanner()) + body + (data?.version ? `<div class="ver">Мой дневник · версия ${esc(data.version)}</div>` : "");
   bindImportantDays();
+  bindRecentMarks(recentPosition);
   const feed = $(".schedule-feed");
   if (feed) {
     const day = position && Array.from(feed.children).find((entry) => entry.dataset.date === position.date);
@@ -596,7 +606,7 @@ function notifyCard() {
 
 // ---------- Семейный пароль ----------
 function noteLocked(r, body) {                     // ответ «нужен пароль» от любого запроса: показываем экран входа
-  if (body?.auth === true) { locked = true; lockMsg = null; showSettings = false; render(); loadHint().then(() => { if (locked && !lockBusy) render(); }); return true; }
+  if (body?.auth === true) { locked = true; lockMsg = null; showSettings = false; render(); void loadHint(); return true; }
   return false;
 }
 async function loadHint() {                        // подсказка к паролю открыта всем: её показываем на экране входа
@@ -604,12 +614,17 @@ async function loadHint() {                        // подсказка к па
     const r = await fetch("cgi-bin/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status" }) });
     lockHint = String((await r.json()).hint || "");
   } catch { lockHint = ""; }
+  const hint = $("#family-lock-hint");
+  if (locked && hint) {
+    hint.hidden = !lockHint;
+    hint.querySelector("span").textContent = lockHint;
+  }
 }
 function lockCard() {
   const msg = lockMsg ? `<div class="msg ${lockMsg.ok ? "good" : "bad"}">${esc(lockMsg.text)}</div>` : "";
   return `<div class="card setup">${schoolScene()}<h2>Пароль семьи</h2>
     <p>Этот дневник закрыт паролем. Введите пароль, который знает семья.</p>
-    ${lockHint ? `<p><b>Подсказка:</b> ${esc(lockHint)}</p>` : ""}
+    <p id="family-lock-hint"${lockHint ? "" : " hidden"}><b>Подсказка:</b> <span>${esc(lockHint)}</span></p>
     <form id="lock-form" autocomplete="on">
       <label for="l-pass">Пароль</label>
       <input id="l-pass" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" ${lockBusy ? "disabled" : ""}>

@@ -897,16 +897,14 @@
   .android-screen #main > .ver { display: none; }
   .android-screen nav.tabs { background: var(--android-tab-surface, var(--original-surface)); }
   .android-screen nav.tabs button {
-    position: relative; display: flex; align-items: center; justify-content: center;
-    padding: 0 2px; min-height: 56px; color: var(--android-tab-muted, var(--original-muted));
-    font-size: var(--text-caption); font-weight: 700;
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    gap: 2px; padding: 5px 2px 3px; min-height: 56px; color: var(--android-tab-muted, var(--original-muted));
+    font-size: 11px; font-weight: 600; line-height: 1.1;
   }
-  .android-screen nav.tabs button.on { color: #007aff; }
+  .android-screen nav.tabs button.on { color: var(--original-blue); font-size: 11px; font-weight: 700; }
   .android-screen nav.tabs button .e { flex: none; width: 24px; height: 24px; }
-  .android-screen nav.tabs button.on .e { transform: translateY(-8px); }
-  .android-screen nav.tabs button.on .tab-label { position: absolute; inset: 33px 2px auto; }
-  .android-screen nav.tabs button:not(.on) .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .android-screen nav.tabs .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .android-screen nav.tabs button.on .e { transform: none; }
+  .android-screen nav.tabs .tab-label { max-width: 100%; overflow-wrap: anywhere; }
 
   .student-context { padding: calc(10px + env(safe-area-inset-top)) 16px 2px; }
   .student-context .important-person {
@@ -956,9 +954,15 @@
   .important-marks .rtile2 small { color: inherit; letter-spacing: 0; font-size: 10px; text-transform: none; }
   .important-marks .rtile2 .mark { width: 36px; height: 36px; margin-bottom: 5px; border-radius: 6px; font-size: var(--text-title); box-shadow: none; }
   .important-schedule { margin-top: 12px; border-radius: 20px 20px 0 0; background: var(--android-schedule); }
-  .important-schedule-head { display: flex; align-items: center; min-height: 64px; padding: 0 20px; }
+  .important-schedule-head { display: flex; align-items: center; flex-wrap: wrap; min-height: 64px; padding: 0 20px; }
   .important-schedule-head h2 { flex: 1; margin: 0; font-size: var(--text-title); }
   .important-schedule-head button { width: 48px; height: 48px; border: 0; border-radius: 24px; color: var(--original-blue); background: transparent; font-size: 30px; }
+  .important-schedule-head button.important-today {
+    order: 1; width: auto; height: auto; min-height: 38px; margin: 0 auto 8px; padding: 5px 14px;
+    background: var(--original-surface); font-size: 14px; white-space: normal;
+  }
+  .important-schedule-head:has(.important-today:not([hidden]))::after { content: ""; flex-basis: 100%; order: 0; }
+  .important-schedule-head button.important-today[hidden], .recent-controls { display: none; }
   .important-days {
     position: relative; display: flex; gap: 12px; align-items: flex-start; overflow-x: auto;
     padding: 1px max(16px, 8%) 16px; scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -1001,7 +1005,11 @@
   .schedule-day .lesson .t b, .important-day .lesson .t b { font-size: var(--text-heading); }
   .schedule-day .lesson .t span, .important-day .lesson .t span { color: var(--android-muted); font-size: var(--text-main); }
   .schedule-day .lesson .t .now-tag, .important-day .lesson .t .now-tag { color: #fff; }
-  .schedule-day .lesson-head, .important-day .lesson-head { align-items: center; }
+  .schedule-day .lesson-head, .important-day .lesson-head { position: relative; isolation: isolate; align-items: center; }
+  .lesson-watermark {
+    position: absolute; z-index: -1; inset: 50% 24px auto auto; translate: 0 -50%;
+    width: 64px; height: 54px; opacity: .16; pointer-events: none;
+  }
   .schedule-day .lesson-head::after, .important-day .lesson-head::after {
     content: ""; flex: none; width: 6px; height: 6px; border: solid var(--original-blue);
     border-width: 0 2px 2px 0; rotate: -45deg; margin-inline: 3px;
@@ -1042,8 +1050,9 @@
   .grade-sheet {
     position: relative; width: min(100%, 560px); max-height: 90%; overflow: auto;
     border-radius: 20px 20px 0 0; padding: 20px 0 calc(16px + env(safe-area-inset-bottom));
-    background: var(--original-surface); animation: gradeSheetIn .24s var(--ease);
+    background: var(--original-surface); overscroll-behavior: contain;
   }
+  .scr-gradePicker.push .grade-sheet { animation: gradeSheetIn .24s var(--ease); }
   @keyframes gradeSheetIn { from { transform: translateY(100%); } to { transform: none; } }
   .grade-sheet h2 { margin: 0 16px 8px; text-align: center; font-size: var(--text-title); }
   .grade-sheet button {
@@ -1052,6 +1061,9 @@
     color: var(--original-text); background: transparent; text-align: left;
   }
   .grade-sheet button[aria-pressed="true"] { color: var(--original-blue); font-weight: 700; }
+  .grade-sheet [data-grade-select]:active:not(:disabled) { transform: none; background: var(--android-panel); }
+  .grade-sheet [data-grade-select] .native-icon { opacity: 0; flex: none; transition: opacity .12s ease; }
+  .grade-sheet [data-grade-select][aria-pressed="true"] .native-icon { opacity: 1; }
   .grade-sheet button.grade-sheet-confirm {
     width: calc(100% - 32px); margin: 16px 16px 0; justify-content: center;
     border: 0; border-radius: 12px; background: #007aff; color: #fff; font-weight: 700;
@@ -1279,13 +1291,19 @@
     body.android-screen #main, body.important-screen #main { width: 100%; max-width: none; }
     .android-screen .head-in { max-width: none; }
     .android-screen:not(.android-settings) .settings { max-width: none; padding-inline: clamp(20px, 3vw, 48px); }
-    .important-screen .student-context, .important-hero, .important-marks .strip-h,
+    .important-screen .student-context, .important-hero, .important-marks .recent-heading,
     .important-schedule-head { padding-inline: clamp(20px, 3vw, 48px); }
-    .important-marks .strip-h { margin-inline: 0; }
+    .important-marks .recent-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .important-marks .strip-h { margin: 0; }
     .important-marks .rstrip {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-      padding-inline: clamp(20px, 3vw, 48px); overflow: visible;
+      padding-inline: clamp(20px, 3vw, 48px); scroll-padding-inline: clamp(20px, 3vw, 48px);
     }
+    .important-marks .rtile2 { flex-basis: clamp(116px, 9.5vw, 144px); min-width: 0; }
+    .recent-controls:not([hidden]) { display: flex; gap: 6px; flex: none; }
+    .recent-controls button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; color: #fff; background: #18379075; }
+    .recent-controls button:disabled { opacity: .4; }
+    .important-schedule-head:has(.important-today:not([hidden]))::after { content: none; }
+    .important-schedule-head button.important-today { order: 0; margin: 0 8px; }
     .important-days { margin-inline: clamp(20px, 3vw, 48px); padding-inline: 0; }
     .important-day .schedule-lessons, .schedule-day .schedule-lessons {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); gap: 12px; align-items: start;

@@ -281,7 +281,7 @@ function gradePickerScreen(sc) {
     <section class="grade-sheet" role="dialog" aria-modal="true" aria-labelledby="grade-sheet-title">
       <h2 id="grade-sheet-title">${title}</h2>
       ${options.map(([value, name]) => `<button type="button" data-grade-select="${kind}" data-value="${esc(value)}"
-        aria-pressed="${sc.value === value}">${esc(name)}${sc.value === value ? nativeIcon("check") : ""}</button>`).join("")}
+        aria-pressed="${sc.value === value}">${esc(name)}${nativeIcon("check")}</button>`).join("")}
       <button class="grade-sheet-confirm" type="button" data-grade-confirm${options.length ? "" : " disabled"}>Выбрать</button>
     </section>` };
 }

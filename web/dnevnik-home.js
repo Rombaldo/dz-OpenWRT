@@ -69,6 +69,7 @@ function dayScheduleCard(day, today, mins, done, daybook = false) {
     const marks = l.marks.map((m, mi) => tapMark(date, li, mi, m, l.subject)).join("");
     return `<article class="lesson ${l.canceled ? "off" : ""} ${on ? "now" : ""}" data-lesson-card="${esc(`${date}|${li}`)}">
       <div class="lesson-head">
+        <i class="lesson-watermark" aria-hidden="true">${originalSubjectIcon(l.subject)}</i>
         <button type="button" class="t" data-open-lesson="${esc(`${date}|${li}`)}"><b>${esc(l.n)}. ${esc(l.subject)}</b>${on ? '<span class="now-tag">идёт сейчас</span>' : ""}
           <span>${esc(l.start)}–${esc(l.end)}${teacher ? ` · ${esc(teacher)}` : ""}${l.canceled ? " · отменён" : ""}</span>${l.theme ? `<span class="theme">${esc(l.theme)}</span>` : ""}</button>
         ${marks ? `<div class="lesson-marks">${marks}</div>` : ""}
@@ -141,6 +142,7 @@ function pagerHtml(dates, date, target) {
 }
 function goToday() {                                   // нажали на дату: возвращаемся к сегодняшнему (или ближайшему учебному) дню
   if (tab === "plan") scrollScheduleToToday(true);
+  else if (tab === "hw") scrollImportantDay($(".important-day[data-important-home]"));
   else if (settings.hwMode === "pages") {
     const dates = schoolDays().map((d) => d.date), t = focusDate() ?? dates[dates.length - 1];
     if (t && t !== hwDate) { pageAnim = t > hwDate ? "from-right" : "from-left"; hwDate = t; render(); }
@@ -193,18 +195,20 @@ function viewImportant() {
   ].filter(([entry]) => entry?.date).map(([entry, label]) =>
     `<span><b>${label} ${entry.place}</b>${savedPlaceDate(entry)}</span>`).join("")}</span>` : "";
   const ratingNote = showRating ? ratingCheckNote() : "";
-  const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
+  const today = todayIso();
   const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
-  if (!days.some((day) => day.date === importantDate)) importantDate = days.find((day) => day.date >= today)?.date ?? days[days.length - 1]?.date;
+  const home = days.find((day) => day.date >= today) ?? days.at(-1);
+  if (!days.some((day) => day.date === importantDate)) importantDate = home?.date;
   const done = homeworkMarks(), recent = recentStrip();
-  const cards = days.map((day) => `<section class="important-day" data-art="${dayIllustration(day, done)}" data-important-date="${esc(day.date)}">
+  const cards = days.map((day) => `<section class="important-day" data-art="${dayIllustration(day, done)}" data-important-date="${esc(day.date)}"${day === home ? " data-important-home" : ""}>
     <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
-    ${dayScheduleCard(day, today, mins, done)}</section>`).join("");
+    </section>`).join("");
   const hero = ratingRows || savedSummary || ratingNote ? `<section class="important-hero" aria-label="Важное">
     <button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}${savedSummary}${ratingNote}</button></section>` : "";
   return [`${studentContext()}${hero}
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
+      <button type="button" class="important-today" data-today hidden>К сегодняшнему дню</button>
       <button type="button" data-important-step="-1" aria-label="Предыдущий день">${nativeIcon("prev")}</button>
       <button type="button" data-important-step="1" aria-label="Следующий день">${nativeIcon("next")}</button>` : ""}</div>
       ${cards ? `<div class="important-days" tabindex="0" role="region" aria-label="Дни расписания">${cards}</div>` : '<p class="important-empty">Расписания пока нет.</p>'}</section>`, ""];
@@ -214,14 +218,33 @@ function importantDayPosition(list, day) {
   return day.offsetLeft - (list.clientWidth - day.offsetWidth) / 2;
 }
 
+function scrollImportantDay(day) {
+  if (!day) return;
+  const list = day.parentElement;
+  list.scrollTo({ left: importantDayPosition(list, day), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
 function bindImportantDays() {
   const list = $(".important-days");
   if (!list) return;
   const days = [...list.children];
+  const byDate = new Map(data.days.map((day) => [day.date, day]));
+  const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes(), done = homeworkMarks();
+  const head = list.previousElementSibling;
+  const todayButton = head.querySelector(".important-today");
+  const previous = head.querySelector('[data-important-step="-1"]');
+  const next = head.querySelector('[data-important-step="1"]');
+  let selected = -1;
   const select = (index) => {
+    if (!list.isConnected || selected === index) return;
+    selected = index;
     importantDate = days[index].dataset.importantDate;
-    $('[data-important-step="-1"]').disabled = index === 0;
-    $('[data-important-step="1"]').disabled = index === days.length - 1;
+    todayButton.hidden = days[index].hasAttribute("data-important-home");
+    previous.disabled = index === 0;
+    next.disabled = index === days.length - 1;
+    for (const card of days.slice(Math.max(0, index - 1), index + 2)) {
+      if (!card.querySelector(".schedule-lessons")) card.insertAdjacentHTML("beforeend", dayScheduleCard(byDate.get(card.dataset.importantDate), today, mins, done));
+    }
   };
   const index = days.findIndex((day) => day.dataset.importantDate === importantDate);
   list.scrollLeft = importantDayPosition(list, days[index]);

@@ -1,7 +1,4 @@
 // ---------- События ----------
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && screens.at(-1)?.t === "gradePicker") backScreen();
-});
 document.addEventListener("input", (e) => { if (e.target.matches?.("input[data-pname]")) pushState.name = e.target.value.slice(0, 30); });
 document.addEventListener("change", (e) => {
   if (e.target.matches?.("input[data-pname]") && pushState.subscribed) {          // имя устройства сохраняем, когда закончили печатать
@@ -134,7 +131,14 @@ document.addEventListener("click", (e) => {
     const list = $(".important-days"), days = [...list.children];
     const index = days.findIndex((day) => day.dataset.importantDate === importantDate);
     const day = days[index + Number(importantStep.dataset.importantStep)];
-    if (day) list.scrollTo({ left: importantDayPosition(list, day), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    scrollImportantDay(day);
+    return;
+  }
+  const marksStep = e.target.closest("[data-recent-step]");
+  if (marksStep) {
+    const list = marksStep.closest(".important-marks").querySelector(".rstrip");
+    list.scrollBy({ left: Number(marksStep.dataset.recentStep) * list.clientWidth * .8,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     return;
   }
   const st = e.target.closest("[data-set]");
@@ -168,14 +172,14 @@ document.addEventListener("click", (e) => {
   const gradePicker = e.target.closest("[data-grade-picker]");
   if (gradePicker) {
     openScreen({ t: "gradePicker", kind: gradePicker.dataset.gradePicker });
-    ($('#screen .grade-sheet [aria-pressed="true"]') || $("#screen .grade-sheet-confirm"))?.focus();
+    ($('#screen .grade-sheet [aria-pressed="true"]') || $("#screen .grade-sheet-confirm"))?.focus({ preventScroll: true });
     return;
   }
   const gradeOption = e.target.closest("[data-grade-select]");
   if (gradeOption) {
     screens.at(-1).value = gradeOption.dataset.value;
-    renderScreen();
-    $('#screen .grade-sheet [aria-pressed="true"]')?.focus();
+    $('#screen [data-grade-select][aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+    gradeOption.setAttribute("aria-pressed", "true");
     return;
   }
   if (e.target.closest("[data-grade-confirm]")) {

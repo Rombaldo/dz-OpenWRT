@@ -24,7 +24,10 @@ class RatingUiTests(MarksUiBase):
         self.assertGreater(main.bounding_box()["width"], 1400)
         self.assertEqual(main.locator(".important-hero").count(), 0)
         self.assertIn("Дневник Roboto", main.evaluate("el => getComputedStyle(el).fontFamily"))
-        self.assertEqual(main.locator(".important-marks .rstrip").evaluate("el => getComputedStyle(el).display"), "grid")
+        strip = main.locator(".important-marks .rstrip")
+        self.assertEqual(strip.evaluate("el => new Set([...el.children].map(card => card.offsetTop)).size"), 1)
+        page.get_by_role("button", name="Следующие оценки").click()
+        page.wait_for_function("document.querySelector('.important-marks .rstrip').scrollLeft > 0")
         self.assertEqual(self.errors, [])
 
     def test_docx_opens_inside_the_diary_and_escapes_text(self):

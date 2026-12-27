@@ -467,13 +467,18 @@ class RouterCgiTests(unittest.TestCase):
         self.assertEqual(self.cgi("data.cgi", method="GET", cookie=cookie)[0], 200)
 
     def test_refresh_is_locked_and_rate_limited(self):
+        marker = self.home / "router" / "sync-was-run"
+
+        def wait_for_sync():
+            for _ in range(30):
+                if marker.exists():
+                    break
+                time.sleep(0.1)
+            self.assertTrue(marker.exists())
+
         self.assertEqual(self.cgi("refresh.cgi")[0], 200)                                  # без пароля работает, как раньше
-        for _ in range(30):
-            if (self.home / "router" / "sync-was-run").exists():
-                break
-            time.sleep(0.1)
-        self.assertTrue((self.home / "router" / "sync-was-run").exists())
-        (self.home / "router" / "sync-was-run").unlink()
+        wait_for_sync()
+        marker.unlink()
         self.assertEqual(self.cgi("refresh.cgi")[0], 200)                                  # второй раз подряд: ответ ok, но обновление не запускается
         time.sleep(0.5)
         self.assertFalse((self.home / "router" / "sync-was-run").exists())
@@ -485,6 +490,7 @@ class RouterCgiTests(unittest.TestCase):
         time.sleep(0.5)
         self.assertFalse((self.home / "router" / "sync-was-run").exists())                # обновление не запущено
         self.assertEqual(self.cgi("refresh.cgi", cookie=cookie)[0], 200)
+        wait_for_sync()
 
     def test_logout_and_setup_are_locked(self):
         auth.set_password(self.home / "data", PASSWORD)

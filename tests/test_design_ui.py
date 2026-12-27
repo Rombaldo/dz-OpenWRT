@@ -138,8 +138,18 @@ class MotionTests(MarksUiBase):
         before = page.evaluate("importantDate")
         page.get_by_role("button", name="Следующий день").click()
         page.wait_for_function("before => importantDate > before", arg=before)
+        today = page.get_by_role("button", name="К сегодняшнему дню")
+        today.click()
+        page.wait_for_function("before => importantDate === before", arg=before)
+        self.assertFalse(today.is_visible())
+        page.get_by_role("button", name="Следующий день").click()
+        page.wait_for_function("before => importantDate > before", arg=before)
         page.get_by_role("button", name="Предыдущий день").click()
         page.wait_for_function("before => importantDate === before", arg=before)
+        self.assertTrue(page.locator(".important-day .lesson-watermark .original-subject").first.is_visible())
+        nav.get_by_role("button", name="Дневник").click()
+        self.assertTrue(page.locator("#schedule-focus .lesson-watermark .original-subject").count() or
+                        page.locator(".schedule-day .lesson-watermark .original-subject").count())
         nav.get_by_role("button", name="Профиль").click()
         self.assertEqual(nav.locator("[aria-current=page]").inner_text(), "Профиль")
         self.assertTrue(page.get_by_role("heading", name="Профиль").is_visible())
@@ -191,12 +201,17 @@ class MotionTests(MarksUiBase):
         page.wait_for_timeout(1100)
         self.assertEqual(page.inner_text(sel), final)                                   # и заканчивает ровно на настоящем значении
 
-    def test_selected_bottom_icon_moves_up(self):
+    def test_bottom_labels_stay_visible_and_icons_keep_their_position(self):
         page = self.open(tab="hw")
+        page.set_viewport_size({"width": 320, "height": 700})
+        labels = page.locator("nav.tabs .tab-label")
+        for label in labels.all():
+            self.assertTrue(label.is_visible())
+            self.assertGreater(label.bounding_box()["width"], 15)
         icon = page.locator('nav.tabs [data-tab="plan"] .e')
-        self.assertEqual(icon.evaluate("e => getComputedStyle(e).transform"), "none")
+        before = icon.bounding_box()["y"]
         page.click('nav.tabs button[data-tab="plan"]')
-        page.wait_for_function("getComputedStyle(document.querySelector('nav.tabs .on .e')).transform === 'matrix(1, 0, 0, 1, 0, -8)'")
+        self.assertAlmostEqual(icon.bounding_box()["y"], before, delta=1)
 
     def test_numbers_count_up_on_the_subject_screen_too(self):
         page = self.open(tab="marks")
