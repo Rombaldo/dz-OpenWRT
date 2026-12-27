@@ -593,7 +593,8 @@ class StudyInfoTests(unittest.TestCase):
 
     def test_student_school_and_class_are_read_from_the_page(self):
         student, groups = core.parse_student(STATE_HTML, self.IDS)
-        self.assertEqual(student, {"name": "Аня", "school": 'МБОУ "Школа № 1"', "class": "5А", "avatarUrl": "", "profileName": "Аня Тестова"})   # кавычки в названии школы целы
+        self.assertEqual(student, {"name": "Аня", "school": 'МБОУ "Школа № 1"', "class": "5А", "avatarUrl": "",
+                                   "profileName": "Аня Тестова", "classGroupId": groups[0]["groupId"]})
         self.assertNotIn("Тестова", student["name"])  # полное имя используется только в профиле
         self.assertEqual([(g["year"], g["className"]) for g in groups], [(2026, "5А"), (2025, "4А")])   # внеурочка не попала
         self.assertEqual([p["number"] for p in groups[0]["periods"]], [0, 1, 2])

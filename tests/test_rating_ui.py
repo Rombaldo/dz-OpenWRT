@@ -51,11 +51,18 @@ class RatingUiTests(MarksUiBase):
         self.assertEqual(self.errors, [])
 
     def test_home_has_a_strip_of_latest_marks_with_short_labels(self):
-        page = self.open(tab="hw")
+        data = page_data()
+        data["student"]["classGroupId"] = "12345"
+        page = self.open(data=data, tab="hw")
+        page.locator('nav.tabs [data-tab="hw"]').click()
+        self.assertEqual(page.get_by_role("link", name="Мой класс").get_attribute("href"),
+                         "https://schools.dnevnik.ru/v2/class?class=12345")
         self.assertEqual(page.inner_text("#main h2.strip-h"), "Последние оценки")
         tiles = page.query_selector_all(".rstrip .rtile2")
         self.assertGreaterEqual(len(tiles), 5)
         first = tiles[0].inner_text()
+        self.assertIsNotNone(tiles[0].query_selector(".mark .recent-subject-icon .original-subject"))
+        self.assertAlmostEqual(tiles[0].bounding_box()["width"], tiles[0].query_selector(".mark").bounding_box()["width"], delta=0.5)
         self.assertRegex(first.replace("\n", " ").upper(), r"(ОТВ|С/Р|П/Р).*ЗА \d+")          # «ОТВ, за 13 нояб.»
         tiles[0].click()
         page.wait_for_selector("#modal .markmodal")

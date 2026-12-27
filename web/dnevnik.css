@@ -913,7 +913,13 @@
   }
   .student-context .important-initial { width: 28px; height: 28px; background: #e5edfc; }
   .important-screen .student-context {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     position: sticky; top: 0; z-index: 4; background: var(--android-context);
+  }
+  .important-class {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 8px;
+    background: var(--original-surface); color: var(--original-blue); font-weight: 700;
+    text-decoration: none; overflow-wrap: anywhere;
   }
   .student-context .important-person > div { min-width: 0; }
   .student-context b, .student-context small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -947,12 +953,25 @@
   .important-marks { padding-top: 14px; background: none; }
   .important-marks .strip-h { margin: 0 16px 9px; color: #fff; font-size: var(--text-heading); }
   .important-marks .rtile2 {
-    flex: 0 0 100px; height: 100px; border-radius: 12px; padding: 13px 8px 8px;
-    background: #2849aeaa; border: 0; box-shadow: none; color: #fff;
+    flex: 0 0 100px; min-height: 100px; height: auto; overflow: hidden; border-radius: 12px; padding: 0 0 8px;
+    background: var(--original-surface); border: 0; box-shadow: none; color: var(--original-text); text-align: left;
   }
-  .important-marks .rtile2:first-child { background: var(--original-surface); color: var(--original-text); }
-  .important-marks .rtile2 small { color: inherit; letter-spacing: 0; font-size: 10px; text-transform: none; }
-  .important-marks .rtile2 .mark { width: 36px; height: 36px; margin-bottom: 5px; border-radius: 6px; font-size: var(--text-title); box-shadow: none; }
+  .important-marks .rtile2 b, .important-marks .rtile2 small { margin-inline: 8px; }
+  .important-marks .rtile2 small { color: var(--original-muted); letter-spacing: 0; font-size: 10px; text-transform: none; }
+  .important-marks .rtile2 .mark {
+    position: relative; isolation: isolate; overflow: hidden; width: 100%; height: auto; min-height: 52px;
+    padding: 4px; margin: 0 0 6px; border-radius: 0; font-size: 30px; box-shadow: none;
+    background: linear-gradient(115deg, var(--tile-shade, #65718a), var(--tile-color, var(--mx)));
+  }
+  .important-marks .mark.m5 { --tile-shade: #32791d; --tile-color: #55972a; }
+  .important-marks .mark.m4 { --tile-shade: #476f16; --tile-color: #728c21; }
+  .important-marks .mark.m3 { --tile-shade: #985700; --tile-color: #bc7315; }
+  .important-marks .mark.m2 { --tile-shade: #ac4026; --tile-color: #cc5836; }
+  .important-marks .mark.m1 { --tile-shade: #a32637; --tile-color: #ca4051; }
+  .recent-subject-icon {
+    position: absolute; z-index: -1; width: 47px; height: 47px; inset: auto -5px -7px auto;
+    opacity: .48; filter: brightness(0) invert(1); pointer-events: none;
+  }
   .important-schedule { margin-top: 12px; border-radius: 20px 20px 0 0; background: var(--android-schedule); }
   .important-schedule-head { display: flex; align-items: center; flex-wrap: wrap; min-height: 64px; padding: 0 20px; }
   .important-schedule-head h2 { flex: 1; margin: 0; font-size: var(--text-title); }

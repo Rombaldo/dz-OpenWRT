@@ -20,7 +20,7 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     document.documentElement.style.setProperty("--ui-scale", s.scale);
   } } catch (e) {}
 </script>
-<link rel="stylesheet" href="dnevnik.css?v=0.29.5">
+<link rel="stylesheet" href="dnevnik.css?v=0.29.6">
 </head>
 <body class="android-screen initializing">
 <header>
@@ -46,12 +46,12 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
 window.__DATA__ = /*INLINE_DATA*/null;   // сервер подставляет сюда данные в «offline»-копии
 if (!window.__DATA__) window.dnevnikInitialData = fetch("cgi-bin/data", { cache: "no-store" }).catch(() => null);
 </script>
-<script defer src="dnevnik-app.js?v=0.29.5"></script>
-<script defer src="dnevnik-homework.js?v=0.29.5"></script>
-<script defer src="dnevnik-home.js?v=0.29.5"></script>
-<script defer src="dnevnik-rating.js?v=0.29.5"></script>
-<script defer src="dnevnik-diary.js?v=0.29.5"></script>
-<script defer src="dnevnik-files.js?v=0.29.5"></script>
-<script defer src="dnevnik-events.js?v=0.29.5"></script>
+<script defer src="dnevnik-app.js?v=0.29.6"></script>
+<script defer src="dnevnik-homework.js?v=0.29.6"></script>
+<script defer src="dnevnik-home.js?v=0.29.6"></script>
+<script defer src="dnevnik-rating.js?v=0.29.6"></script>
+<script defer src="dnevnik-diary.js?v=0.29.6"></script>
+<script defer src="dnevnik-files.js?v=0.29.6"></script>
+<script defer src="dnevnik-events.js?v=0.29.6"></script>
 </body>
 </html>

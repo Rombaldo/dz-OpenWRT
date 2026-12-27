@@ -44,13 +44,16 @@ document.addEventListener("error", (event) => {
   if (event.target.matches?.("[data-student-photo]")) event.target.remove();
 }, true);
 
-function studentContext() {
+function studentContext(withClass = false) {
   const name = data?.student?.name || config.name || "Дневник";
   const school = data?.student?.school;
+  const group = data?.student?.classGroupId;
+  const classLink = withClass && /^\d{1,20}$/.test(group || "") ?
+    `<a class="important-class" href="https://schools.dnevnik.ru/v2/class?class=${esc(group)}" target="_blank" rel="noopener noreferrer">Мой класс</a>` : "";
   return `<div class="student-context"><div class="important-person">
     ${studentAvatar("important-initial")}
     <div><b>${esc(name)}</b>${school ? `<small>${esc(school)}</small>` : ""}</div>
-  </div></div>`;
+  </div>${classLink}</div>`;
 }
 
 function dayScheduleCard(day, today, mins, done, daybook = false) {
@@ -205,7 +208,7 @@ function viewImportant() {
     </section>`).join("");
   const hero = ratingRows || savedSummary || ratingNote ? `<section class="important-hero" aria-label="Важное">
     <button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}${savedSummary}${ratingNote}</button></section>` : "";
-  return [`${studentContext()}${hero}
+  return [`${studentContext(true)}${hero}
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
       <button type="button" class="important-today" data-today hidden>К сегодняшнему дню</button>

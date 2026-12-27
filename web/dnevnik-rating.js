@@ -486,7 +486,9 @@ function recentStrip() {
     <button type="button" data-recent-step="-1" aria-label="Предыдущие оценки">${nativeIcon("prev")}</button>
     <button type="button" data-recent-step="1" aria-label="Следующие оценки">${nativeIcon("next")}</button></div></div>
     <div class="rstrip" data-mctx="recent">${marks.map((m) => `<div class="rtile2 tap" role="button" tabindex="0" data-mark="${esc(m.key)}" aria-label="Оценка ${esc(m.value)}, ${esc(m.subject)}: подробности">
-    <span class="mark ${cls(m.value.split("/")[0])}">${esc(m.value)}</span><b>${esc(m.subject)}</b><small>${esc(workAbbr(m.work))}, за ${esc(shortDate(m.date))}</small></div>`).join("")}</div>`;
+    <span class="mark ${cls(m.value.split("/")[0])}">${esc(m.value)}
+      <i class="recent-subject-icon" aria-hidden="true">${originalSubjectIcon(m.subject)}</i></span>
+    <b>${esc(m.subject)}</b><small>${esc(workAbbr(m.work))}, за ${esc(shortDate(m.date))}</small></div>`).join("")}</div>`;
 }
 
 let recentResize;
