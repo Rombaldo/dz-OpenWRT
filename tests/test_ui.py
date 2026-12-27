@@ -3,7 +3,7 @@ import json
 import threading
 import unittest
 from pathlib import Path
-from datetime import date
+from datetime import date, datetime, timedelta
 from http.server import ThreadingHTTPServer
 
 import server
@@ -778,13 +778,11 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIn("Настройки", page.inner_text(".settings h1"))
         for needle in ("Тема оформления", "Размер текста", "Листать дни свайпом", "Домашка", "Расписание", "при запуске"):
             self.assertIn(needle, page.inner_text(".settings"))
-        self.assertIsNone(page.query_selector("nav.tabs button.on"))          # ни одна вкладка не подсвечена
+        self.assertFalse(page.locator("nav.tabs").is_visible())
         page.click("[data-settings-close]")
         self.assertIsNone(page.query_selector(".settings"))
         self.assertIsNotNone(page.query_selector(".day"))
-        page.click("#gear")
-        page.click('nav.tabs button[data-tab="plan"]')                         # любая вкладка тоже закрывает настройки
-        self.assertIsNone(page.query_selector(".settings"))
+        self.assertTrue(page.locator("nav.tabs").is_visible())
         self.assertEqual(errors, [])
 
     def test_theme_manual_overrides_the_device_and_is_remembered(self):
@@ -855,6 +853,8 @@ class UiSmokeTests(unittest.TestCase):
     def test_schedule_lesson_cards_open_and_share_homework_completion(self):
         page, errors = self.open_ctx(375, 812, touch=False)
         page.emulate_media(reduced_motion="reduce")
+        now = datetime.now().replace(hour=11, minute=0)
+        page.clock.set_fixed_time(now + timedelta(days=(7 - now.weekday()) % 7))
         page.click('nav.tabs button[data-tab="plan"]')
         self.assertGreater(page.locator(".schedule-lessons > article.lesson").count(), 1)
         progress = page.locator("#schedule-focus progress")
