@@ -8,6 +8,45 @@ class RatingUiTests(MarksUiBase):
     def screen(self, page):
         return page.inner_text("#screen")
 
+    def show_important_rating(self, page):
+        page.evaluate("""() => {
+            const settings = JSON.parse(localStorage.settings || "{}");
+            localStorage.settings = JSON.stringify({ ...settings, showImportantRating: true });
+        }""")
+        page.reload()
+        page.locator('nav.tabs button[data-tab="hw"]').click()
+
+    def test_wide_important_fills_the_window_and_hides_rating_by_default(self):
+        page = self.open(data=page_data(), tab="hw")
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.locator('nav.tabs [data-tab="hw"]').click()
+        main = page.locator("#main")
+        self.assertGreater(main.bounding_box()["width"], 1400)
+        self.assertEqual(main.locator(".important-hero").count(), 0)
+        self.assertIn("Дневник Roboto", main.evaluate("el => getComputedStyle(el).fontFamily"))
+        self.assertEqual(main.locator(".important-marks .rstrip").evaluate("el => getComputedStyle(el).display"), "grid")
+        self.assertEqual(self.errors, [])
+
+    def test_docx_opens_inside_the_diary_and_escapes_text(self):
+        data = page_data()
+        day = next(day for day in data["days"] if day["lessons"])
+        day["lessons"][0]["files"] = [{"name": "План", "ext": "docx", "size": 20,
+                                      "url": "https://files.dnevnik.ru/example"}]
+        page = self.open(data=data, tab="plan")
+        xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+            <w:p><w:r><w:t>&lt;script&gt;План&lt;/script&gt;</w:t></w:r></w:p>
+            <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Задание</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+            </w:body></w:document>"""
+        page.route("**/cgi-bin/data?preview=*", lambda route: route.fulfill(json={"parts": {"word/document.xml": xml}}))
+        page.get_by_text("План.docx", exact=True).click()
+        preview = page.locator("#screen .document-preview")
+        self.assertEqual(preview.locator(".document-section p").inner_text(), "<script>План</script>")
+        self.assertEqual(preview.locator("td").inner_text(), "Задание")
+        self.assertEqual(preview.locator("script").count(), 0)
+        page.locator("[data-scr-back]").click()
+        page.wait_for_selector("#screen .document-preview", state="hidden")
+        self.assertEqual(self.errors, [])
+
     def test_home_has_a_strip_of_latest_marks_with_short_labels(self):
         page = self.open(tab="hw")
         self.assertEqual(page.inner_text("#main h2.strip-h"), "Последние оценки")
@@ -29,7 +68,7 @@ class RatingUiTests(MarksUiBase):
         ]
         page = self.open(data=data, tab="hw")
         page.emulate_media(reduced_motion="reduce")
-        page.locator('nav.tabs button[data-tab="hw"]').click()
+        self.show_important_rating(page)
         places = page.locator(".important-rank-row .important-place")
         self.assertEqual(places.all_inner_texts(), ["4", "5", ""])
         self.assertEqual(places.last.locator(".native-lock").count(), 1)
@@ -47,7 +86,7 @@ class RatingUiTests(MarksUiBase):
         data["ratingCheck"] = {"checkedAt": "2026-12-27T00:05:00+00:00", "result": "unavailable"}
         page = self.open(data=data, tab="hw")
         page.emulate_media(reduced_motion="reduce")
-        page.locator('nav.tabs button[data-tab="hw"]').click()
+        self.show_important_rating(page)
         self.assertEqual(page.locator(".important-rank-row.current .important-place").inner_text(), "21")
         self.assertIn("В параллели 34", page.locator(".rating-saved-summary").inner_text())
         self.assertIn("14 декабря", page.locator(".rating-saved-summary").inner_text())
@@ -72,6 +111,8 @@ class RatingUiTests(MarksUiBase):
         page = self.open(data=data, tab="hw")
         tabs = page.locator("nav.tabs")
         tabs.locator('[data-tab="hw"]').click()
+        self.assertEqual(page.locator(".important-rating").count(), 0)
+        self.show_important_rating(page)
         self.assertIn("В параллели 34", page.locator(".rating-saved-summary").inner_text())
         self.assertEqual(page.locator(".rating-check").count(), 0)
         page.get_by_role("button", name="Ваш рейтинг").click()
@@ -106,7 +147,7 @@ class RatingUiTests(MarksUiBase):
         data["rating"]["history"] = [{"d": "2026-12-14", "c": 21}]
         data["ratingCheck"] = {"checkedAt": "2026-12-27T00:05:00+00:00", "result": "error"}
         page = self.open(data=data, tab="hw")
-        page.locator('nav.tabs [data-tab="hw"]').click()
+        self.show_important_rating(page)
         self.assertIn("Рейтинг не обновился", page.locator(".important-rating .rating-check").inner_text())
         self.assertEqual(page.locator(".important-place").count(), 0)
         self.assertIn("В классе 21", page.locator(".rating-saved-summary").inner_text())

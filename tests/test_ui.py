@@ -309,7 +309,7 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIsNone(page.query_selector("[data-change-login]"))        # на главных экранах кнопки выхода нет: чтобы не нажать случайно
         page.click("#gear")
         self.assertEqual(page.inner_text("button[data-change-login]"), "Выйти из аккаунта")
-        page.click("#gear")
+        page.click("[data-settings-close]")
         self.click_logout_link(page)
         self.assertIn("Выйти из аккаунта?", page.inner_text(".modal h3"))
         self.assertEqual(calls, [])                                           # одно нажатие ничего не делает
@@ -455,11 +455,10 @@ class UiSmokeTests(unittest.TestCase):
         ctx = self.browser.new_context()
         page = ctx.new_page()
         from dev.sample import make_sample
-        import json as _json
-        html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text()
         d = make_sample()
         d["status"] = {"needLogin": True, "error": "x", "syncing": False}
-        page.set_content(html.replace("/*INLINE_DATA*/null", _json.dumps(d).replace("</", "<\\/")))
+        from core import offline_page
+        page.set_content(offline_page(Path(__file__).resolve().parent.parent / "web", d))
         page.wait_for_selector(".important-schedule")
         self.assertIsNone(page.query_selector("#setup-form"))
         self.assertIsNone(page.query_selector("[data-setup]"))

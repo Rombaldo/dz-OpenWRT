@@ -237,7 +237,8 @@ class MotionTests(MarksUiBase):
 class StaticDesignTests(unittest.TestCase):
     def test_gradients_used_by_pictures_are_defined_once(self):
         from pathlib import Path
-        html = (Path(__file__).resolve().parent.parent / "web" / "index.html").read_text(encoding="utf-8")
+        from core import offline_page
+        html = offline_page(Path(__file__).resolve().parent.parent / "web", {})
         used = set(re.findall(r"sg-[a-z0-9]+", html))                                       # и url(#sg-…), и имена, подставляемые в код
         defined = re.findall(r'<linearGradient id="(sg-[a-z0-9]+)"', html)
         self.assertEqual(sorted(used), sorted(defined))                                  # ничего не пропущено и нет повторов

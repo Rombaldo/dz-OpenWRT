@@ -136,6 +136,11 @@ SRC=$(find "$TMP/x" -mindepth 1 -maxdepth 1 -type d | head -n 1)
 for f in core.py auth.py devices.py notify.py push.py sync.py VERSION web/index.html router/dnevnik.init router/sync.sh router/refresh.cgi router/setup.cgi router/logout.cgi router/auth.cgi router/data.cgi router/push.cgi router/password.py router/doctor.py router/remote.sh router/push.sh router/setname.sh; do
     [ -f "$SRC/$f" ] || die "в архиве нет файла $f"
 done
+if grep -q 'dnevnik.css' "$SRC/web/index.html"; then
+    for f in attachments.py web/dnevnik.css web/dnevnik-app.js web/dnevnik-home.js web/dnevnik-rating.js web/dnevnik-diary.js web/dnevnik-files.js web/dnevnik-events.js; do
+        [ -f "$SRC/$f" ] || die "в архиве нет файла $f"
+    done
+fi
 if [ "$LUCI" = "1" ]; then
     for f in luci/rpcd/luci.dnevnik luci/menu.d/luci-app-dnevnik.json luci/acl.d/luci-app-dnevnik.json luci/htdocs/view/dnevnik/status.js router/luci.sh; do
         [ -f "$SRC/$f" ] || die "в архиве нет файла $f (для страницы LuCI нужна версия 0.12.0 или новее)"
@@ -150,6 +155,7 @@ rm -rf "$APP/web" "$APP/router" "$APP/luci"
 cp -r "$SRC/web" "$SRC/router" "$APP/"
 [ -d "$SRC/luci" ] && cp -r "$SRC/luci" "$APP/"
 cp -f "$SRC/core.py" "$SRC/auth.py" "$SRC/devices.py" "$SRC/notify.py" "$SRC/push.py" "$SRC/sync.py" "$SRC/VERSION" "$APP/"
+[ ! -f "$SRC/attachments.py" ] || cp -f "$SRC/attachments.py" "$APP/"
 [ -f "$APP/config.json" ] || cp "$SRC/config.example.json" "$APP/config.json"
 chmod 755 "$APP"/router/*.sh "$APP"/router/*.cgi "$APP"/router/*.py "$APP"/router/dnevnik.init
 [ -f "$APP/luci/rpcd/luci.dnevnik" ] && chmod 755 "$APP/luci/rpcd/luci.dnevnik"

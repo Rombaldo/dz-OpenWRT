@@ -5,7 +5,6 @@
          .venv/bin/python server.py --demo   (выдуманные данные, вход не нужен)
 Открыть: http://<адрес-Mac>:8765  (адрес печатается при запуске)
 """
-import base64
 import json
 import socket
 import sys
@@ -14,6 +13,7 @@ import time
 import traceback
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
 from pathlib import Path
 
 import auth
@@ -114,9 +114,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", (extra or {}).get("Cache-Control", "no-cache"))
         for k, v in (extra or {}).items():
-            self.send_header(k, v)
+            if k != "Cache-Control":
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -205,23 +206,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, "нет", "text/plain; charset=utf-8")
 
     def do_GET(self):
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
         if path in ("/data.json", "/cgi-bin/data"):   # /cgi-bin/data - тот же адрес, что на роутере
             if self.locked():
                 return
+            preview = parse_qs(query).get("preview")
+            if preview:
+                import attachments
+                code, content_type, body = attachments.preview(read_data(), preview[0])
+                return self.send(code, body, content_type, {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
             return self.send(200, json.dumps(read_data(), ensure_ascii=False), MIME[".json"])
         if path == "/offline.html":  # страница с данными внутри: можно сохранить и открыть без сети
             if self.locked():
                 return
-            html = (WEB / "index.html").read_text()
-            blob = json.dumps(read_data(), ensure_ascii=False).replace("</", "<\\/")
-            html = html.replace("/*INLINE_DATA*/null", blob)
-            for asset in WEB.glob("dnevnik-*"):
-                reference = f'url("{asset.name}")'
-                if reference in html:
-                    encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
-                    html = html.replace(reference, f'url("data:{MIME[asset.suffix]};base64,{encoded}")')
-            return self.send(200, html, MIME[".html"],
+            return self.send(200, core.offline_page(WEB, read_data()), MIME[".html"],
                              {"Content-Disposition": 'attachment; filename="dnevnik-offline.html"'})
         if path == "/":
             path = "/index.html"

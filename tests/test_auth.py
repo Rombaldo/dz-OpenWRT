@@ -352,6 +352,15 @@ class RouterCgiTests(unittest.TestCase):
         self.assertEqual(page["student"]["name"], "СЕКРЕТНОЕ-ИМЯ")
         self.assertIs(page["status"]["family"], True)
 
+    def test_attachment_preview_keeps_the_family_password_gate(self):
+        cookie = self.login_cookie()
+        query = {"QUERY_STRING": "preview=2026-11-12%7C0%7C0"}
+        self.assertEqual(self.cgi("data.cgi", method="GET", extra=query)[0], 401)
+        code, body, headers, _ = self.cgi("data.cgi", method="GET", cookie=cookie, extra=query)
+        self.assertEqual(code, 404)  # в дневнике с этим входом нет вложения по указанной позиции
+        self.assertNotIn("СЕКРЕТНОЕ-ИМЯ", body)
+        self.assertIn("X-Content-Type-Options: nosniff", headers)
+
     def test_data_cgi_refuses_writes_and_missing_file(self):
         self.assertEqual(self.cgi("data.cgi", method="POST")[0], 405)
         self.out.unlink()

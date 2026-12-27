@@ -4,6 +4,7 @@
 Вход через Госуслуги делается отдельно, в браузере на Mac (fetcher.py login):
 оттуда берутся cookie входа (session.json) и номера ученика/школы (ids.json).
 """
+import base64
 import hashlib
 import http.cookiejar
 import json
@@ -1096,6 +1097,23 @@ def public_payload(history, updated_at, status, cfg=None, version=None, student=
     return out
 
 
+def offline_page(web, payload):
+    """Собирает автономную копию из того же HTML, стилей и скриптов, что и обычная страница."""
+    web = Path(web)
+    html = (web / "index.html").read_text(encoding="utf-8")
+    html = re.sub(r'<link rel="stylesheet" href="(dnevnik\.css)\?[^"]+">',
+                  lambda match: "<style>\n" + (web / match[1]).read_text(encoding="utf-8") + "</style>", html)
+    html = re.sub(r'<script defer src="(dnevnik-[a-z]+\.js)\?[^"]+"></script>',
+                  lambda match: "<script>\n" + (web / match[1]).read_text(encoding="utf-8") + "</script>", html)
+    media_types = {".png": "image/png", ".svg": "image/svg+xml", ".ttf": "font/ttf"}
+    for asset in web.glob("dnevnik-*"):
+        reference = f'url("{asset.name}")'
+        if asset.suffix in media_types and reference in html:
+            encoded = base64.b64encode(asset.read_bytes()).decode("ascii")
+            html = html.replace(reference, f'url("data:{media_types[asset.suffix]};base64,{encoded}")')
+    return html.replace("/*INLINE_DATA*/null", json.dumps(payload, ensure_ascii=False).replace("</", "<\\/"))
+
+
 def write_public(out_path, payload):
     """Данные для страницы. Кладём туда же копию «для офлайна», если рядом есть index.html."""
     text = json.dumps(payload, ensure_ascii=False)
@@ -1107,9 +1125,8 @@ def write_public(out_path, payload):
     os.replace(tmp, out_path)
     index = out_path.parent / "index.html"
     if index.exists():
-        blob = text.replace("</", "<\\/")
         tmp = out_path.with_name("offline.html.tmp")
-        tmp.write_text(index.read_text(encoding="utf-8").replace("/*INLINE_DATA*/null", blob), encoding="utf-8")
+        tmp.write_text(offline_page(index.parent, payload), encoding="utf-8")
         os.chmod(tmp, 0o644)
         os.replace(tmp, out_path.with_name("offline.html"))
 
