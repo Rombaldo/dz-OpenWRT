@@ -183,7 +183,7 @@ def math_days(theme=THEME, subject="Математика"):
 def years_with_average(average, subject="Математика"):
     return [{"year": 2026, "label": "2026/2027", "className": "5А", "periodLabel": "тр", "columns": 3, "current": True, "final": [],
              "terms": [{"number": 1, "name": "1 триместр", "start": "2026-09-01", "finish": "2026-11-30", "attendance": None,
-                        "subjects": [{"name": subject, "marks": ["3", "5", "2"], "average": average}] if average else []}]}]
+                        "subjects": [{"name": subject, "marks": ["3", "5", "2"], "average": average}]}]}]
 
 
 class MarkCardTests(MarksUiBase):
@@ -262,9 +262,10 @@ class MarkCardTests(MarksUiBase):
         page.wait_for_selector("#modal .markmodal")
         self.assertEqual(page.inner_text("#modal .mm-big"), "3")                              # оценки в карточке предмета идут от новых к старым: 2, 5, 3
 
-    def test_term_chips_in_years_view_stay_plain(self):
-        """В «Годах и итогах» оценки приходят списком без дат и тем, показывать там нечего: нажатия не нужны."""
-        page = self.open(page_data(math_days(), TEACHERS, years_with_average("3,33")))
+    def test_term_chips_in_years_view_without_matching_lessons_stay_plain(self):
+        years = years_with_average("3,33")
+        years[0]["terms"][0]["subjects"][0]["marks"] = ["3", "5"]
+        page = self.open(page_data(math_days(), TEACHERS, years))
         page.click('[data-mview="years"]')
         page.wait_for_selector("#main .chips")
         self.assertEqual(page.eval_on_selector_all("#main .chips [data-mark]", "e => e.length"), 0)

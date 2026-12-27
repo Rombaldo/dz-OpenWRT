@@ -11,7 +11,7 @@ const markKeyOf = (date, li, mi) => `${date}|${li}|${mi}`;     // где иск�
 const tapMark = (date, li, mi, m, subject) => `<span class="mark sm tap ${cls(m.value)}" role="button" tabindex="0" data-mark="${esc(markKeyOf(date, li, mi))}" aria-label="Оценка ${esc(m.value)}, ${esc(subject)}: подробности">${esc(m.value)}</span>`;
 function allMarks() {
   const out = [];
-  for (const d of data.days) d.lessons.forEach((l, li) => l.marks.forEach((m, mi) =>
+  for (const d of data.days || []) d.lessons.forEach((l, li) => l.marks.forEach((m, mi) =>
     out.push({ key: markKeyOf(d.date, li, mi), date: d.date, subject: l.subject, value: String(m.value ?? "").trim(), work: m.work, created: m.created || d.date })));
   return out.sort((a, b) => (b.created > a.created ? 1 : -1));
 }

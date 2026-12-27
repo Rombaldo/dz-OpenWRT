@@ -1,5 +1,6 @@
 // ---------- Оценки ----------
-let marksView = "now", yearIdx = 0, termSel = {};
+let marksView = "now", yearIdx = 0;
+const termSel = {}, archiveTermSel = {};
 const seg = (items, cur, attr, cls2 = "") => `<div class="seg ${cls2}">${items.map(([k, label]) => `<button class="${String(k) === String(cur) ? "on" : ""}" ${attr}="${esc(k)}">${esc(label)}</button>`).join("")}</div>`;
 
 function markChip(v, small = true) {
@@ -77,9 +78,7 @@ function attendanceYear(y) {
     <div class="att-text"><b>${absent ? `Пропущено ${lessonsAndDays(absent, missedDays(rows.flatMap((t) => t.attendance.days || [])))}` : "🎉 Пропусков нет"}</b><br>Всего уроков: ${total}${schoolDaysLine(yearStats)}</div></div>
     <div class="att-terms">${rows.map((t) => `<div><span>${esc(t.number)} ${lab}</span><span>${t.attendance.absent ? `пропущено ${lessonsAndDays(Number(t.attendance.absent) || 0, missedDays(t.attendance.days))}` : "без пропусков"} · ${Number(t.attendance.percent) || 0}%</span></div>`).join("")}</div></div>`;
 }
-function currentAttendanceCard() {
-  const y = (data.years || []).find((x) => x.current);
-  const t = y && [...(y.terms || [])].reverse().find((x) => x.attendance);
+function gradeAttendanceCard(y, t) {
   return t ? attendanceCard(t.attendance, `Посещаемость (${t.number} ${y.periodLabel === "тр" ? "тр" : "пер."})`, true, schoolDayStats(t, y)) : "";
 }
 
@@ -89,7 +88,7 @@ const MONTHS_GEN = MONTHS;
 const WD_FULL = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
 let attDay = null, attTerm = {};
 
-function schoolDayMap() { const m = new Map(); for (const d of data.days) { const ls = d.lessons.filter((l) => !l.canceled); if (ls.length) m.set(d.date, ls); } return m; }
+function schoolDayMap() { const m = new Map(); for (const d of data.days || []) { const ls = d.lessons.filter((l) => !l.canceled); if (ls.length) m.set(d.date, ls); } return m; }
 function termRange(t) {
   const ds = (t.attendance?.days || []).map((d) => d.date).sort();
   const start = t.start || ds[0], finish = t.finish || ds[ds.length - 1];
@@ -186,18 +185,15 @@ function viewAttendance() {
   return out;
 }
 
-function viewYears() {
+function viewYears(finalOnly = false) {
   const years = data.years || [];
   if (!years.length) return `<div class="empty">${emptyArt("book")}Итоговые оценки появятся после следующего обновления.</div>`;
   yearIdx = Math.max(0, Math.min(years.length - 1, yearIdx));
   const y = years[yearIdx];
   const lab = y.periodLabel === "тр" ? "тр" : "пер.";
-  const termKeys = y.terms.map((t) => String(t.number));
-  let sel = termSel[y.label];
-  if (!sel || (sel !== "final" && !termKeys.includes(sel))) sel = y.current ? (termKeys[termKeys.length - 1] || "final") : "final";
-  termSel[y.label] = sel;
+  const sel = finalOnly ? "final" : archiveGradeChoice(y);
   let out = yearNavHtml(years, y);
-  out += seg([...y.terms.map((t) => [String(t.number), `${t.number} ${lab}`]), ["final", "Итог"]], sel, "data-term", "small");
+  if (!finalOnly) out += seg([...y.terms.map((t) => [String(t.number), `${t.number} ${lab}`]), ["final", "Итог"]], sel, "data-term", "small");
 
   if (sel === "final") {
     const cols = y.columns || 3;
@@ -210,35 +206,83 @@ function viewYears() {
     return out + `<div class="term-sub" style="margin-top:10px">«–» — оценка за период ещё не выставлена.</div>` + attendanceYear(y);
   }
   const t = y.terms.find((x) => String(x.number) === sel);
-  const att = t && t.attendance ? `<div style="margin-top:12px">${attendanceCard(t.attendance, "Посещаемость", true, schoolDayStats(t, y))}</div>` : "";   // внизу экрана
-  if (!t || !t.subjects.length) return out + `<div class="empty">${emptyArt("sprout")}В этом периоде оценок пока нет.</div>` + att;
-  out += `<div class="cards2" style="margin-top:12px">`;
-  for (const sb of t.subjects) {
-    const s = subj(sb.name);
-    out += `<div class="card" style="${s.style}"><div class="subjhead"><div class="ic">${s.icon}</div><b>${esc(sb.name)}</b>
-      ${sb.average ? `<div class="avg">средний<strong>${esc(sb.average)}</strong></div>` : ""}</div>
-      <div class="chips">${sb.marks.map((m) => markChip(m)).join("")}</div></div>`;
-  }
-  return out + `</div>` + att;
+  return out + gradePeriodCards(y, t);
 }
 
 const gradePeriodLabel = (year, term) => term.name || `${term.number} ${year.periodLabel === "тр" ? "триместр" : "период"}`;
 
+function defaultGradeTerm(year) {
+  const terms = [...(year?.terms || [])].sort((a, b) => a.number - b.number);
+  const today = todayIso();
+  return terms.find((term) => term.start && term.finish && term.start <= today && today <= term.finish) ||
+    terms.filter((term) => term.start && term.start <= today).at(-1) || terms.at(-1);
+}
+
+function selectedGradeTerm(year) {
+  return year?.terms.find((term) => String(term.number) === termSel[year.label]) || defaultGradeTerm(year);
+}
+
+function archiveGradeChoice(year) {
+  const saved = archiveTermSel[year.label];
+  if (saved === "final" || year.terms.some((term) => String(term.number) === saved)) return saved;
+  return year.current ? String(selectedGradeTerm(year)?.number ?? "final") : "final";
+}
+
+function gradeRatingApplies(year, term) {
+  if (!year) return true;
+  const periodNumber = /^(d+)s/.exec(ratingData()?.period || "")?.[1];
+  return year.current && term === defaultGradeTerm(year) && (!periodNumber || !term || Number(periodNumber) === term.number);
+}
+
+function gradeSubjects(year, term) {
+  const detailed = !year || (year.current && !term) ? allMarks() :
+    year.current && term.start && term.finish ? allMarks().filter((mark) => mark.date >= term.start && mark.date <= term.finish) : [];
+  const bySubject = new Map();
+  for (const mark of detailed) {
+    if (!bySubject.has(mark.subject)) bySubject.set(mark.subject, []);
+    bySubject.get(mark.subject).push(mark);
+  }
+  const subjects = term?.subjects;
+  if (!subjects) return [...bySubject].map(([name, marks]) => ({ name, marks }));
+
+  return subjects.map(({ name, marks, average }) => {
+    const fromLessons = bySubject.get(name) || [];
+    // У архива нет идентификаторов работ. Связываем оценки только при совпадении полного набора.
+    const values = marks.map((value) => String(value).trim());
+    const sortedValues = [...values].sort();
+    const sameMarks = fromLessons.length === values.length &&
+      fromLessons.map((mark) => mark.value).sort().every((value, i) => value === sortedValues[i]);
+    return { name, average, marks: sameMarks ? fromLessons : values.reverse().map((value) => ({ subject: name, value })) };
+  });
+}
+
+function gradePeriodCards(year, term, showRating = false) {
+  const subjects = gradeSubjects(year, term);
+  const scope = term ? { year: year.label, term: term.number } : null;
+  const live = gradeRatingApplies(year, term);
+  subjects.sort((a, b) => (b.marks[0]?.created || "").localeCompare(a.marks[0]?.created || "") || a.name.localeCompare(b.name, "ru"));
+  const cards = subjects.length ? `<div class="cards2">${subjects.map(({ name, marks, average }) => subjectCard(name, marks, { average, live, scope })).join("")}</div>` :
+    `<div class="empty">${emptyArt("star")}${term ? "В этом периоде оценок пока нет." : "Оценок пока нет."}</div>`;
+  const attendance = gradeAttendanceCard(year, term);
+  return (showRating && live ? ratingPlaques() : "") + cards +
+    (attendance ? `<div style="margin-top:12px">${attendance}</div>` : "");
+}
+
 function gradePickerScreen(sc) {
-  const years = data.years, year = years[yearIdx] || years[0];
+  const years = data.years || [], year = years[yearIdx] || years[0];
   const { kind } = sc;
   const byYear = kind === "year";
   const title = byYear ? "Учебный год" : "Периоды";
-  const current = byYear ? String(yearIdx) : termSel[year.label] || String(year.terms.at(-1)?.number ?? "");
-  const options = byYear ? years.map((item, index) => [String(index), item.label]) :
-    year.terms.map((item) => [String(item.number), gradePeriodLabel(year, item)]);
-  sc.value ??= options.some(([value]) => value === current) ? current : options[0]?.[0];
+  const current = byYear ? year?.label : String(selectedGradeTerm(year)?.number ?? "");
+  const options = byYear ? years.map((item) => [item.label, item.label]) :
+    (year?.terms || []).map((item) => [String(item.number), gradePeriodLabel(year, item)]);
+  if (!options.some(([value]) => value === sc.value)) sc.value = options.some(([value]) => value === current) ? current : options[0]?.[0];
   return { html: `<button class="grade-sheet-backdrop" data-scr-back type="button" tabindex="-1" aria-hidden="true"></button>
     <section class="grade-sheet" role="dialog" aria-modal="true" aria-labelledby="grade-sheet-title">
       <h2 id="grade-sheet-title">${title}</h2>
       ${options.map(([value, name]) => `<button type="button" data-grade-select="${kind}" data-value="${esc(value)}"
         aria-pressed="${sc.value === value}">${esc(name)}${sc.value === value ? nativeIcon("check") : ""}</button>`).join("")}
-      <button class="grade-sheet-confirm" type="button" data-grade-confirm>Выбрать</button>
+      <button class="grade-sheet-confirm" type="button" data-grade-confirm${options.length ? "" : " disabled"}>Выбрать</button>
     </section>` };
 }
 
@@ -246,24 +290,22 @@ function viewMarks() {
   const years = data.years || [];
   const hasYears = years.length > 0;
   const year = years[yearIdx] || years[0];
-  const period = year && (termSel[year.label] || String(year.terms.at(-1)?.number ?? ""));
-  const term = year?.terms.find((item) => String(item.number) === period);
+  const term = selectedGradeTerm(year);
+  const archiveChoice = marksView === "years" && year ? archiveGradeChoice(year) : null;
+  const finalView = marksView === "final" || archiveChoice === "final";
+  const shownTerm = marksView === "att" ? year?.terms.find((item) => String(item.number) === attTerm[year.label] && item.attendance) ||
+    year?.terms.filter((item) => item.attendance).at(-1) :
+    archiveChoice ? year.terms.find((item) => String(item.number) === archiveChoice) : term;
   const controls = hasYears ? `<div class="grade-controls">
     <button type="button" data-grade-picker="year" aria-haspopup="dialog" aria-label="Учебный год, ${esc(year.label)}">${nativeIcon("calendar")}<span>${esc(year.label)}</span></button>
-    <button type="button" data-grade-picker="period" aria-haspopup="dialog"${year.terms.length ? "" : " disabled"}><span>${term ? esc(gradePeriodLabel(year, term)) : "Период"}</span></button>
-    <button type="button" data-grade-final aria-pressed="${marksView === "years" && period === "final"}">Итоговые</button></div>` : "";
-  const tabs = hasYears ? seg([["now", "Сейчас"], ["years", "Годы и итоги"], ["att", "Посещаемость"]], marksView, "data-mview", "three") : "";
+    <button type="button" data-grade-picker="period" aria-haspopup="dialog"${year.terms.length ? "" : " disabled"}><span>${!finalView && shownTerm ? esc(gradePeriodLabel(year, shownTerm)) : "Период"}</span></button>
+    <button type="button" data-grade-final aria-pressed="${finalView}">Итоговые</button></div>` : "";
+  const tabs = hasYears ? seg([["now", "Оценки"], ["years", "Годы и итоги"], ["att", "Посещаемость"]], finalView ? "years" : marksView, "data-mview", "three") : "";
   const surface = (content) => `${studentContext()}${controls}<section class="grades-body">${content}${tabs}</section>`;
   if (hasYears && marksView === "years") return [surface(viewYears()), ""];
+  if (hasYears && marksView === "final") return [surface(viewYears(true)), ""];
   if (hasYears && marksView === "att") return [surface(viewAttendance()), ""];
-  const marks = allMarks();
-  if (!marks.length) return [surface(ratingPlaques() + `<div class="empty">${emptyArt("star")}Оценок пока нет.</div>`), ""];
-  const by = {};
-  for (const m of marks) (by[m.subject] ??= []).push(m);               // оценки каждого предмета: сначала самые новые
-  const names = Object.keys(by).sort((a, b) => (by[b][0].created > by[a][0].created ? 1 : by[b][0].created < by[a][0].created ? -1 : a.localeCompare(b, "ru")));
-  let out = ratingPlaques() + `<div class="cards2">${names.map((n) => subjectCard(n, by[n])).join("")}</div>`;
-  out += currentAttendanceCard() ? `<div style="margin-top:12px">${currentAttendanceCard()}</div>` : "";     // посещаемость внизу экрана
-  return [surface(out), ""];
+  return [surface(gradePeriodCards(year, term, true)), ""];
 }
 
 // ---------- Расписание ----------

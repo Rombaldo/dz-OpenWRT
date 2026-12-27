@@ -99,9 +99,16 @@ def make_sample(today=None, seed=7):
     teachers = {n: [{"name": f"{fam} Мария Петровна", "short": f"{fam} М. П.", "role": "Учитель"}]
                 for n, fam in (("Рус. язык", "Иванова"), ("Математика", "Петрова"), ("История", "Сидорова"), ("Литература", "Иванова"),
                                ("Англ. язык", "Орлова"), ("Физкультура", "Громов"), ("Музыка", "Белова"), ("Биология", "Зайцева"))}
+    current_marks = {}
+    for day in days:
+        for lesson in day["lessons"]:
+            if lesson["marks"]:
+                current_marks.setdefault(lesson["subject"], []).extend(mark["value"] for mark in lesson["marks"])
     cur_terms = [{"number": 1, "name": "1 триместр", "attendance": no_absence,
                   "start": (start).isoformat(), "finish": (today + timedelta(days=21)).isoformat(),
-                  "subjects": [{"name": n, "marks": [str(rnd.choice([3, 4, 5])) for _ in range(6)], "average": "4,2"} for n in subjects]}]
+                  "subjects": [{"name": name, "marks": marks,
+                                "average": f"{sum(map(int, marks)) / len(marks):.2f}".replace(".", ",")}
+                               for name, marks in current_marks.items()]}]
     spans = {1: ("2025-09-01", "2025-11-28"), 2: ("2025-12-01", "2026-02-27"), 3: ("2026-03-02", "2026-05-29")}
     past_terms = [{"number": k, "name": f"{k} триместр", "attendance": with_absence if k == 1 else dict(no_absence, total=243),
                    "start": spans[k][0], "finish": spans[k][1],

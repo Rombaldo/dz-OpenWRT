@@ -101,6 +101,73 @@ class UiSmokeTests(unittest.TestCase):
         page.close()
         self.assertEqual(errors, [])
 
+    def test_grade_period_controls_keep_subjects_and_details_in_the_selected_term(self):
+        from dev.sample import make_sample
+
+        payload = make_sample()
+        year, past_year = payload["years"]
+        names = ["Математика", "История"]
+        year["terms"] = [
+            {"number": number, "name": f"{number} триместр", "start": start, "finish": finish,
+             "subjects": [{"name": name, "marks": [grade], "average": grade}]}
+            for number, start, finish, name, grade in (
+                (1, "2026-09-01", "2026-11-30", names[0], "5"),
+                (2, "2026-12-01", "2027-02-28", names[1], "3"),
+                (3, "2027-03-01", "2027-05-31", names[0], "4"),
+            )
+        ]
+        year["terms"][1]["subjects"].append({"name": names[0], "marks": ["2"], "average": "2"})
+        sample_day = payload["days"][0]
+        sample_lesson = sample_day["lessons"][0]
+        payload["days"] = [
+            {**sample_day, "date": lesson_date, "lessons": [
+                {**sample_lesson, "subject": names[0], "marks": [{"id": f"test-mark-{grade}", "value": grade, "work": "Работа"}]}
+            ]}
+            for lesson_date, grade in [("2026-10-12", "5"), ("2026-12-14", "2")]
+        ]
+        payload["markInfo"] = {"test-mark-5": {"avg": "4,10", "pc": 12}}
+        page, errors = self.mocked(payload)
+        page.clock.set_fixed_time(datetime(2026, 12, 27, 12))
+        page.locator('[data-tab="marks"]').click()
+
+        def choose(kind, label):
+            page.locator(f'[data-grade-picker="{kind}"]').click()
+            picker = page.get_by_role("dialog")
+            picker.get_by_role("button", name=label, exact=True).click()
+            picker.get_by_role("button", name="Выбрать").click()
+            picker.wait_for(state="hidden")
+
+        subjects = page.locator("#main .scard .sc-name")
+        self.assertCountEqual(subjects.all_inner_texts(), names)
+        self.assertIn("2 триместр", page.locator('[data-grade-picker="period"]').inner_text())
+        choose("period", "1 триместр")
+        self.assertEqual(subjects.all_inner_texts(), [names[0]])
+        self.assertEqual(page.locator("#main .scard .chips .mark").all_inner_texts(), ["5"])
+        self.assertEqual(page.locator("#main .scard .avg2 strong").inner_text(), "5")
+        self.assertEqual(page.locator("#main .plaques").count(), 0)
+        page.locator("#main .scard").click()
+        self.assertEqual(page.locator("#screen .scr-title small").inner_text(), "1 триместр")
+        self.assertEqual(page.locator("#screen .chips .mark").all_inner_texts(), ["5"])
+        page.go_back()
+        self.assertEqual(subjects.all_inner_texts(), [names[0]])
+        page.locator("#main .scard .chips [data-mark]").click()
+        self.assertEqual(page.locator("#modal .mm-avg").inner_text(), "5")
+        self.assertEqual(page.locator("#modal .plq").count(), 0)
+        page.get_by_role("button", name="Все оценки по предмету").click()
+        self.assertEqual(page.locator("#screen .chips .mark").all_inner_texts(), ["5"])
+        page.go_back()
+        page.locator("[data-grade-final]").click()
+        self.assertTrue(page.locator(".fin").is_visible())
+        page.locator('[data-mview="now"]').click()
+        self.assertEqual(subjects.all_inner_texts(), [names[0]])
+        choose("year", past_year["label"])
+        self.assertGreater(subjects.count(), 0)
+        self.assertEqual(page.locator(".fin").count(), 0)
+        choose("year", year["label"])
+        self.assertEqual(subjects.all_inner_texts(), [names[0]])
+        self.assertEqual(errors, [])
+        page.close()
+
     def test_done_checkbox_updates_progress(self):
         page, errors = self.open(375, 812)
         before = page.inner_text(".day .dprog b")
@@ -525,7 +592,7 @@ class UiSmokeTests(unittest.TestCase):
         page, errors = self.open_years()
         self.assertIn("2026/2027 (5А)", page.inner_text(".yearnav .ttl"))
         self.assertIn("1 тр", page.inner_text(".seg.small button.on"))      # открыт идущий триместр
-        self.assertIn("средний", page.inner_text("#main"))
+        self.assertIn("Ср. балл", page.inner_text("#main"))
         self.assertEqual(errors, [])
 
     def test_years_view_past_year_opens_final_and_has_all_columns(self):
@@ -539,7 +606,7 @@ class UiSmokeTests(unittest.TestCase):
         self.assertGreater(page.eval_on_selector_all(".fin .mark", "e => e.length"), 4)
         page.click('[data-term="2"]')                                      # отдельный триместр
         self.assertIsNone(page.query_selector(".fin"))
-        self.assertTrue(page.query_selector(".cards2 .card"))
+        self.assertTrue(page.query_selector(".cards2 .scard"))
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 376)   # нет горизонтальной прокрутки
         self.assertEqual(errors, [])
 
@@ -623,7 +690,7 @@ class UiSmokeTests(unittest.TestCase):
     def test_attendance_has_its_own_button_and_shows_a_calendar(self):
         page, errors = self.open_attendance()
         labels = page.eval_on_selector_all(".seg.three button", "els => els.map(e => e.innerText)")
-        self.assertEqual(labels, ["Сейчас", "Годы и итоги", "Посещаемость"])
+        self.assertEqual(labels, ["Оценки", "Годы и итоги", "Посещаемость"])
         self.assertEqual(page.inner_text(".seg.three button.on"), "Посещаемость")
         self.assertIn("2026/2027", page.inner_text(".yearnav .ttl"))
         self.assertGreater(page.eval_on_selector_all(".cal-month", "e => e.length"), 1)

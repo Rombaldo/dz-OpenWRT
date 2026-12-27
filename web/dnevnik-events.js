@@ -70,7 +70,11 @@ document.addEventListener("click", (e) => {
     return;
   }
   const os = e.target.closest("[data-open-subject]");
-  if (os) { openScreen({ t: "subject", name: os.dataset.openSubject }); return; }
+  if (os) {
+    const { openSubject: name, gradeYear, gradeTerm } = os.dataset;
+    openScreen({ t: "subject", name, scope: gradeYear ? { year: gradeYear, term: Number(gradeTerm) } : null });
+    return;
+  }
   const ol = e.target.closest("[data-open-lesson]");
   if (ol) { openScreen({ t: "lesson", key: ol.dataset.openLesson }); return; }
   const card = e.target.closest("[data-lesson-card]");
@@ -176,17 +180,19 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-grade-confirm]")) {
     const { kind, value } = screens.at(-1);
-    if (kind === "year") yearIdx = Number(value);
-    else termSel[data.years[yearIdx].label] = value;
-    marksView = "years";
+    if (kind === "year") yearIdx = Math.max(0, data.years.findIndex((year) => year.label === value));
+    else {
+      const year = data.years[yearIdx];
+      termSel[year.label] = archiveTermSel[year.label] = value;
+    }
+    marksView = "now";
+    attDay = null;
     render();
     backScreen();
     return;
   }
   if (e.target.closest("[data-grade-final]")) {
-    const year = data.years[yearIdx];
-    if (year) termSel[year.label] = "final";
-    marksView = "years";
+    marksView = "final";
     render();
     return;
   }
@@ -203,7 +209,16 @@ document.addEventListener("click", (e) => {
   const yb = e.target.closest("[data-year]");
   if (yb) { yearIdx += Number(yb.dataset.year); attDay = null; render(); return; }
   const tb = e.target.closest("[data-term]");
-  if (tb) { const y = (data.years || [])[yearIdx]; if (y) termSel[y.label] = tb.dataset.term; render(); return; }
+  if (tb) {
+    const year = (data.years || [])[yearIdx];
+    if (year) {
+      const choice = tb.dataset.term;
+      archiveTermSel[year.label] = choice;
+      if (choice !== "final") termSel[year.label] = choice;
+    }
+    render();
+    return;
+  }
   const tabBtn = e.target.closest("nav.tabs button");
   if (tabBtn) {
     if (profileSettingsInHistory && history.state?.profileSettings) {

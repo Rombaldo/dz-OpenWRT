@@ -397,7 +397,7 @@ function render() {
     }
   } else if (tab === "profile") {
     [body] = viewProfile();
-  } else if (tab !== "plan" && !data?.days?.length) {
+  } else if (tab !== "plan" && !data?.days?.length && !(tab === "marks" && data?.years?.length)) {
     body = `<div class="empty">${emptyArt("hourglass")}Данные ещё загружаются.<br>Подожди пару минут и нажми «Обновить».</div>`;
   } else {
     const [main, aside] = views[tab]();

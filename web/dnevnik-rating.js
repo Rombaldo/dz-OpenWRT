@@ -342,7 +342,8 @@ function adviceHtml(rs) {
   return (rs?.hint || []).map((x) => (typeof x === "string" ? esc(x) : `${x[1]} x <span class="mark sm ${cls(x[0])}">${x[0]}</span>`)).join("");
 }
 const subjectMarks = (name) => allMarks().filter((m) => m.subject === name);
-const chipOf = (m) => `<span class="mark sm tap ${cls(m.value.split("/")[0])}" role="button" tabindex="0" data-mark="${esc(m.key)}" aria-label="Оценка ${esc(m.value)}, ${esc(m.subject)}: подробности">${esc(m.value)}</span>`;
+const gradeScopeAttrs = (scope) => scope ? ` data-grade-year="${esc(scope.year)}" data-grade-term="${esc(scope.term)}"` : "";
+const chipOf = (m) => m.key ? `<span class="mark sm tap ${cls(m.value.split("/")[0])}" role="button" tabindex="0" data-mark="${esc(m.key)}" aria-label="Оценка ${esc(m.value)}, ${esc(m.subject)}: подробности">${esc(m.value)}</span>` : markChip(m.value);
 function chipsRow(list, limit = 10) {
   let lead = 0;
   while (lead < list.length && list[lead].value === "5") lead++;
@@ -363,20 +364,20 @@ function originalSubjectIcon(name) {
   return `<span class="original-subject area-${area}" aria-hidden="true"></span>`;
 }
 
-function subjectCard(name, list) {
-  const rs = ratingFor(name), avg = rs?.mark || localAvg(list), adv = adviceOf(rs);
+function subjectCard(name, list, { average, live, scope }) {
+  const rs = live ? ratingFor(name) : null, avg = average || rs?.mark || localAvg(list), adv = adviceOf(rs);
   const tile = adv && adv.kind !== "ok";
   const chg = rs?.change ? `<span class="achg ${downChange(rs.change) ? "neg" : "pos"}">${downChange(rs.change) ? "↓" : "↑"} ${esc(rs.change.replace(/^[+-]/, ""))}</span>` : "";
   const right = tile
     ? `<div class="atile ${mood(rs.mood)}">${chg}<strong>${esc(avg)}</strong><small>Ср. балл</small><div class="aadv">${adv.short}</div><div class="alab">можно повысить</div></div>`
-    : `<div class="avg2"><strong>${esc(avg)}</strong><small>Ср. балл</small></div>`;
-  const classPlace = subjectPlaceShown(name, rs?.classPlace, 0);
-  const parallelPlace = subjectPlaceShown(name, rs?.place, 1);
+    : `<div class="avg2"><strong>${esc(avg || "—")}</strong><small>Ср. балл</small></div>`;
+  const classPlace = live ? subjectPlaceShown(name, rs?.classPlace, 0) : null;
+  const parallelPlace = live ? subjectPlaceShown(name, rs?.place, 1) : null;
   const bar = classPlace || parallelPlace ? `<div class="sbar">
     ${classPlace ? `<span class="dia sm">${classPlace.place}</span><span class="sl">рейтинг<br>в классе${savedPlaceDate(classPlace)}</span>` : ""}
     ${parallelPlace ? `<span class="dia sm s">${parallelPlace.place}</span><span class="sl">рейтинг<br>в параллели${savedPlaceDate(parallelPlace)}</span>` : ""}
   </div>` : "";
-  return `<div class="scard ${mood(rs?.mood)} tap" role="button" tabindex="0" data-open-subject="${esc(name)}" aria-label="${esc(name)}: подробности"><i class="wm" aria-hidden="true">${originalSubjectIcon(name)}</i>
+  return `<div class="scard ${mood(rs?.mood)} tap" role="button" tabindex="0" data-open-subject="${esc(name)}"${gradeScopeAttrs(scope)} aria-label="${esc(name)}: подробности"><i class="wm" aria-hidden="true">${originalSubjectIcon(name)}</i>
     <div class="sc-main"><div class="sc-left"><div class="sc-name">${esc(name)}</div>${chipsRow(list)}</div>${right}</div>${bar}</div>`;
 }
 function ratingPlaques(withPast = true) {
@@ -391,11 +392,20 @@ function ratingPlaques(withPast = true) {
 }
 
 // Окно предмета: соседи в рейтинге, средний балл с подсказкой сайта и все оценки по предмету
+function subjectGradeData({ name, scope }) {
+  if (!scope) return { rs: ratingFor(name), list: subjectMarks(name), label: ratingData()?.period || "" };
+  const year = (data.years || []).find((item) => item.label === scope.year);
+  const term = year?.terms.find((item) => item.number === scope.term);
+  const subject = term && gradeSubjects(year, term).find((item) => item.name === name);
+  const rs = term && gradeRatingApplies(year, term) ? ratingFor(name) : null;
+  return { rs, list: subject?.marks || [], average: subject?.average, label: term ? gradePeriodLabel(year, term) : "" };
+}
+
 function subjectScreen(sc) {
-  const name = sc.name, rs = ratingFor(name), list = subjectMarks(name), classes = ratingData()?.classes || [];
+  const { name } = sc, { rs, list, average, label } = subjectGradeData(sc), classes = ratingData()?.classes || [];
   const board = rs?.board || [], me = myRow(board);
-  const avg = rs?.mark || localAvg(list), chg = rs?.change;
-  let h = scrTop(name, ratingData()?.period || "");
+  const avg = average || rs?.mark || localAvg(list), chg = rs?.change;
+  let h = scrTop(name, label);
   if (me && board.length) {
     const past = pastPoints((e) => e.s?.[name]?.[1]);
     h += `<div class="scr-card light"><div class="scr-card-h"><b>В параллели</b><b class="r">В классе</b></div>${boardRows(around(board), "all", me[R_C], classes, board)}
@@ -403,16 +413,16 @@ function subjectScreen(sc) {
       <button class="lnk center" data-open-board="${esc(name)}" data-bmode="all">Открыть все ›</button></div>`;
   }
   const adv = rs?.hint ? adviceHtml(rs) : "";
-  h += `<div class="scr-card light"><div class="sj-avg"><div class="atile ${mood(rs?.mood)}">${chg ? `<span class="achg ${downChange(chg) ? "neg" : "pos"}">${downChange(chg) ? "↓" : "↑"} ${esc(chg.replace(/^[+-]/, ""))}</span>` : ""}<strong>${esc(avg)}</strong><small>ср. балл<br>общий</small></div>
+  h += `<div class="scr-card light"><div class="sj-avg"><div class="atile ${mood(rs?.mood)}">${chg ? `<span class="achg ${downChange(chg) ? "neg" : "pos"}">${downChange(chg) ? "↓" : "↑"} ${esc(chg.replace(/^[+-]/, ""))}</span>` : ""}<strong>${esc(avg || "—")}</strong><small>ср. балл</small></div>
     <div class="sj-adv">${adv || (list.length ? "" : "Оценок по предмету пока нет.")}</div></div>
-    <div class="chips" data-mctx="subject:${esc(name)}">${list.map(chipOf).join("")}</div></div>
+    <div class="chips" data-mctx="subject:${esc(name)}"${gradeScopeAttrs(sc.scope)}>${list.map(chipOf).join("")}</div></div>
     ${rs?.board?.length ? `<button class="share" data-open-cls="${esc(name)}" style="margin-top:12px">Места классов по предмету</button>` : ""}
     <button class="share" data-share>Поделиться</button>`;
   return { html: h, theme: `subj ${mood(rs?.mood)}` };
 }
-function shareText(name) {
-  const rs = ratingFor(name), list = subjectMarks(name);
-  const bits = [`${name}: средний балл ${rs?.mark || localAvg(list) || "—"}`];
+function shareText(sc) {
+  const { rs, list, average, label } = subjectGradeData(sc);
+  const bits = [`${sc.name}${sc.scope && label ? ` (${label})` : ""}: средний балл ${average || rs?.mark || localAvg(list) || "—"}`];
   if (rs?.classPlace) bits.push(`место в классе ${rs.classPlace}`);
   if (rs?.place) bits.push(`в параллели ${rs.place}`);
   return bits.join(", ") + `. Оценки: ${list.map((m) => m.value).join(" ")}`;
@@ -428,7 +438,7 @@ async function copyText(text, done) {
 }
 async function shareScreen() {
   const sc = screens[screens.length - 1]; if (!sc || sc.t !== "subject") return;
-  const text = shareText(sc.name);
+  const text = shareText(sc);
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   copyText(text, "Скопировано, можно вставить в сообщение");
 }
@@ -481,26 +491,32 @@ const numMarks = (list) => list.map((m) => Number(String(m.value).trim().split("
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 function setMarkContext(el) {
   const c = el?.closest?.("[data-mctx]")?.dataset.mctx || "";
-  const all = allMarks();
-  markList = (c === "recent" ? all.slice(0, 12) : c.startsWith("subject:") ? all.filter((m) => m.subject === c.slice(8)) : []).map((m) => m.key);
+  const { gradeYear, gradeTerm } = el?.closest?.("[data-grade-year]")?.dataset || {};
+  const marks = c === "recent" ? allMarks().slice(0, 12) : c.startsWith("subject:") ?
+    subjectGradeData({ name: c.slice(8), scope: gradeYear ? { year: gradeYear, term: Number(gradeTerm) } : null }).list : [];
+  markList = marks.filter((m) => m.key).map((m) => m.key);
 }
 function markDetails(key) {
   const [date, li, mi] = String(key).split("|");
   const lesson = data?.days.find((d) => d.date === date)?.lessons[Number(li)], mark = lesson?.marks[Number(mi)];
   if (!mark) return null;
   const subject = lesson.subject, mine = String(mark.value ?? "").trim(), when = mark.created || date;
-  const info = (mark.id && data.markInfo?.[mark.id]) || null, rs = ratingFor(subject);
-  const same = allMarks().filter((m) => m.subject === subject);
-  const avg = mean(numMarks(same)), before = mean(numMarks(same.filter((m) => m.created < when)));
+  const info = (mark.id && data.markInfo?.[mark.id]) || null;
   const y = (data.years || []).find((x) => x.current);                       // средний балл за период берём тот же, что показывает сайт, если он есть
   const term = y && (y.terms || []).find((t) => t.start && t.finish && date >= t.start && date <= t.finish);
+  const live = !term || gradeRatingApplies(y, term);
+  const rs = live ? ratingFor(subject) : null;
+  const same = subjectMarks(subject).filter((m) => !term || (m.date >= term.start && m.date <= term.finish));
+  const avg = mean(numMarks(same)), before = mean(numMarks(same.filter((m) => m.created < when)));
   const official = String((term?.subjects || []).find((x) => x.name === subject)?.average || "");
-  const value = info?.avg || official || (avg != null ? avg.toFixed(2).replace(".", ",") : "");
+  const informedAverage = live ? info?.avg : null;
+  const value = official || informedAverage || (avg != null ? avg.toFixed(2).replace(".", ",") : "");
   const mine1 = Number(mine.split("/")[0]);
   let trend = before != null && mine1 >= 1 && mine1 <= 5 ? (mine1 > before ? "↑" : mine1 < before ? "↓" : "") : "";   // стрелка: оценка подняла или опустила средний балл
   if (info?.tr) trend = info.tr === "up" ? "↑" : info.tr === "down" ? "↓" : "";
-  return { key, date, subject, mine, work: mark.work || "Оценка", value, num: Number(value.replace(",", ".")), trend, official: !!(info?.avg || official), mood: info?.mood || rs?.mood || "",
-    posted: `Выставлено ${shortDate(when)} за урок ${shortDate(date)}`, classmates: info?.cm || [], pc: info?.pc ?? rs?.classPlace ?? 0, pp: info?.pp ?? rs?.place ?? 0,
+  return { key, date, subject, scope: term ? { year: y.label, term: term.number } : null, mine, work: mark.work || "Оценка", value, num: Number(value.replace(",", ".")), trend, official: !!(informedAverage || official), mood: info?.mood || rs?.mood || "",
+    posted: `Выставлено ${shortDate(when)} за урок ${shortDate(date)}`, classmates: info?.cm || [],
+    pc: live ? info?.pc ?? rs?.classPlace ?? 0 : 0, pp: live ? info?.pp ?? rs?.place ?? 0 : 0,
     theme: (lesson.theme || "").replace(/\s+/g, " ").trim(), teachers: teachersOf(subject).map((t) => t.name).filter(Boolean), icon: originalSubjectIcon(subject) };
 }
 let markAnim = "";
@@ -557,7 +573,7 @@ function markModal() {
         <div class="mm-note">ср. балл</div>${d.value ? `<span class="mm-avg ${avgCls}">${esc(d.value)}${d.trend ? `<span aria-label="${d.trend === "↑" ? "оценка подняла средний балл" : "оценка опустила средний балл"}">${d.trend}</span>` : ""}</span>` : `<div class="mm-note">пока нет</div>`}</div>
       ${cm ? `<div><b>Одноклассники</b>${cm}</div>` : ""}</div>
     ${plaques}
-    <div class="mbtns"><button class="safe" data-open-lesson="${esc(d.key)}">Описание урока</button><button class="alt" data-open-subject="${esc(d.subject)}">Все оценки по предмету</button></div>
+    <div class="mbtns"><button class="safe" data-open-lesson="${esc(d.key)}">Описание урока</button><button class="alt" data-open-subject="${esc(d.subject)}"${gradeScopeAttrs(d.scope)}>Все оценки по предмету</button></div>
     ${nav ? `<div class="mm-nav"><button data-mark-nav="-1" ${i === 0 ? "disabled" : ""} aria-label="Новее">‹</button><span>${i + 1} из ${markList.length}</span><button data-mark-nav="1" ${i === markList.length - 1 ? "disabled" : ""} aria-label="Старше">›</button></div>` : ""}
   </div></div>`;
 }
