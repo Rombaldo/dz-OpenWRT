@@ -11,6 +11,7 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "luci" / "rpcd" / "luci.dnevnik"
@@ -78,7 +79,7 @@ class PluginTests(PluginCase):
         js = VIEW.read_text()
         for m in methods:
             self.assertIn(f"method: '{m}'", js, m)                                   # страница вызывает только существующие методы
-        self.assertEqual(set(acl["read"]["ubus"]["luci.dnevnik"]), {"status", "log", "check_update", "remote_info", "doctor", "devices_list"})   # чтение только безвредное: «проверить всё» ничего не меняет
+        self.assertEqual(set(acl["read"]["ubus"]["luci.dnevnik"]), {"status", "log", "check_update", "releases", "remote_info", "doctor", "devices_list"})
 
     def test_family_password_methods(self):
         import auth
@@ -337,6 +338,43 @@ class PluginTests(PluginCase):
         self.assertTrue(self.call("status")["updating"])
         self.assertFalse(self.call("update")["ok"])                                        # второй запуск не принимается
         self.assertIn("обновление программы", self.call("log", {"which": "update"})["text"])
+
+    def test_release_catalog_marks_incompatible_archives_and_starts_selected_version(self):
+        plugin = load_plugin()
+
+        def release(tag, digest=True, **extra):
+            return {"tag_name": tag, "body": "**Описание**", "assets": [{
+                "name": f"dnevnik-openwrt-{tag}.tar.gz", "state": "uploaded",
+                "digest": "sha256:" + "0" * 64 if digest else None,
+                "browser_download_url": "https://example.net/not-used",
+            }], **extra}
+
+        verified = release("v0.28.4")
+        catalog = [verified, release("v0.25.0"), release("v0.28.3", False),
+                   release("v0.29.0", draft=True), release("v0.28.9", prerelease=True)]
+        (self.home / "VERSION").write_text("0.29.0")
+        with patch.object(plugin, "HOME", str(self.home)), patch.object(plugin, "UPDATE_PID", str(self.run_dir / "pid")), \
+             patch.object(plugin, "UPDATE_LOG", str(self.run_dir / "log")), patch.object(plugin, "http_get") as fetch, \
+             patch.object(plugin.subprocess, "Popen") as start:
+            fetch.return_value = json.dumps(catalog)
+            rows = plugin.releases({})["versions"]
+            self.assertEqual([r["tag"] for r in rows], ["v0.28.4", "v0.28.3", "v0.25.0"])
+            self.assertEqual([r["compatible"] for r in rows], [True, False, False])
+            self.assertEqual(rows[0]["notes"], "Описание")
+            self.assertNotIn("digest", rows[0])
+
+            self.assertFalse(plugin.update({"version": "refs/heads/main"})["ok"])
+            self.assertFalse(plugin.update({"version": "v0.25.0"})["ok"])
+            fetch.return_value = json.dumps(release("v0.28.3", False))
+            self.assertFalse(plugin.update({"version": "v0.28.3"})["ok"])
+            start.assert_not_called()
+            fetch.return_value = json.dumps(verified)
+            start.return_value.pid = 123
+            self.assertTrue(plugin.update({"version": "v0.28.4"})["ok"])
+            self.assertTrue(fetch.call_args.args[0].endswith("/tags/v0.28.4"))
+            self.assertEqual(start.call_args.kwargs["env"]["REF"], "v0.28.4")
+            self.assertEqual(start.call_args.kwargs["env"]["DNEVNIK_RELEASE_SHA256"], "0" * 64)
+            self.assertEqual(start.call_args.kwargs["env"]["REPO"], "Rombaldo/dz-OpenWRT")
 
     # --- итог обновления программы и адрес по DHCP ---
     def write_update_log(self, text, pid=None):
@@ -747,6 +785,27 @@ class ViewTests(unittest.TestCase):
         page = self.open(answers={"check_update": {"ok": False, "message": "Нет связи с GitHub."}})
         page.click("text=Проверить новую версию")
         page.wait_for_selector("text=Нет связи с GitHub.")
+
+    def test_release_picker_can_select_a_rollback_and_passes_only_the_tag(self):
+        versions = [
+            {"tag": "v0.29.0", "compatible": True, "notes": "Текущая версия"},
+            {"tag": "v0.28.4", "compatible": True, "notes": "<img src=x onerror=alert(1)>"},
+            {"tag": "v0.24.0", "compatible": False, "reason": "Несовместима"},
+        ]
+        page = self.open({"version": "0.29.0"}, answers={"releases": {"ok": True, "current": "0.29.0", "versions": versions}})
+        page.get_by_role("button", name="Загрузить версии с GitHub").click()
+        picker = page.get_by_role("combobox", name="Версия GitHub")
+        picker.wait_for()
+        self.assertEqual(picker.input_value(), "v0.29.0")
+        self.assertTrue(page.get_by_role("button", name="Установить версию").is_disabled())
+        self.assertTrue(picker.locator('option[value="v0.24.0"]').is_disabled())
+        picker.select_option("v0.28.4")
+        self.assertEqual(page.locator(".dn img").count(), 0)
+        page.get_by_role("button", name="Откатиться до v0.28.4").click()
+        self.assertNotIn("update", self.names(page))
+        page.locator("#modal .cbi-button-action").click()
+        self.assertEqual(page.evaluate("window.calls.find(c => c[0] === 'update')[1]"), ["v0.28.4"])
+        self.assertEqual(self.errors, [])
 
     # --- итог обновления программы на странице (раньше «запущено» висело вечно) ---
     def poll_all(self, page):

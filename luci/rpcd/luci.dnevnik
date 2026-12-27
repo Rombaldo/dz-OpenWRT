@@ -18,9 +18,12 @@ WWW = os.environ.get("DNEVNIK_WWW", "/tmp/dnevnik-www")
 PRIV = os.environ.get("DNEVNIK_PRIV", "/tmp/dnevnik-private")     # данные дневника лежат вне папки веб-сервера
 TMPD = os.environ.get("DNEVNIK_TMP", "/tmp")
 CRON = os.environ.get("DNEVNIK_CRON", "/etc/crontabs/root")
-REPO = "Rombaldo/dnevnik-OpenWRT"
+REPO = "Rombaldo/dz-OpenWRT"
 VERSION_URL = os.environ.get("DNEVNIK_VERSION_URL", f"https://raw.githubusercontent.com/{REPO}/main/VERSION")
 CHANGELOG_URL = os.environ.get("DNEVNIK_CHANGELOG_URL", f"https://raw.githubusercontent.com/{REPO}/main/CHANGELOG.md")
+RELEASES_URL = os.environ.get("DNEVNIK_RELEASES_URL", f"https://api.github.com/repos/{REPO}/releases")
+MIN_RELEASE = "v0.25.1"   # сохраняет формат входа, семейную защиту и работу уведомлений через прокси
+RELEASE_TAG = re.compile(r"v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}")
 PROXY_HP = os.environ.get("DNEVNIK_PROXY", "127.0.0.1:7890")      # локальный прокси роутера (SSClash/Clash), если провайдер закрыл GitHub
 DATA = os.path.join(HOME, "data")
 OUT = os.path.join(PRIV, "data.json")
@@ -302,19 +305,83 @@ def check_update(_):
     return res
 
 
-def update(_):
+def release_info(entry):
+    if not isinstance(entry, dict) or entry.get("draft") or entry.get("prerelease"):
+        return None
+    tag = entry.get("tag_name")
+    if not isinstance(tag, str) or not RELEASE_TAG.fullmatch(tag):
+        return None
+    archive = f"dnevnik-openwrt-{tag}.tar.gz"
+    digest = next((asset["digest"].partition(":")[2] for asset in (entry.get("assets") or [])
+                   if isinstance(asset, dict) and asset.get("name") == archive and asset.get("state") == "uploaded"
+                   and isinstance(asset.get("digest"), str) and re.fullmatch(r"sha256:[0-9a-f]{64}", asset["digest"])), "")
+    reason = ""
+    if vtuple(tag[1:]) < vtuple(MIN_RELEASE[1:]):
+        reason = "Несовместима с текущими данными и настройками"
+    elif not digest:
+        reason = "Нет проверяемого архива установки"
+    body = entry.get("body")
+    return {"tag": tag, "compatible": not reason, "reason": reason, "digest": digest,
+            "notes": plain(body)[:900] if isinstance(body, str) else ""}
+
+
+def releases(_):
+    current = read_text(os.path.join(HOME, "VERSION")).strip()
+    versions = {}
+    try:
+        for page in range(1, 6):
+            batch = json.loads(http_get(f"{RELEASES_URL}?per_page=100&page={page}", 1000000))
+            if not isinstance(batch, list):
+                raise ValueError
+            for entry in batch:
+                release = release_info(entry)
+                if release:
+                    release.pop("digest")
+                    versions[release["tag"]] = release
+            if len(batch) < 100:
+                break
+    except Exception:
+        return {"ok": False, "message": "Не удалось получить список GitHub Releases. Проверьте интернет на роутере."}
+    ordered = sorted(versions.values(), key=lambda item: vtuple(item["tag"][1:]), reverse=True)
+    return {"ok": True, "current": current, "minimum": MIN_RELEASE, "versions": ordered}
+
+
+def update(args):
     if alive(UPDATE_PID):
         return {"ok": False, "message": "Обновление программы уже идёт."}
     script = os.path.join(HOME, "router", "install.sh")
     if not os.path.isfile(script):
         return {"ok": False, "message": "Не найден установщик. Выполните команду установки по SSH."}
-    out = open(UPDATE_LOG, "w")
-    out.write(f"--- {datetime.now():%F %T} обновление программы\n")
-    out.flush()
-    proc = subprocess.Popen(["sh", script, "--luci"], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-    with open(UPDATE_PID, "w") as f:
-        f.write(str(proc.pid))
-    return {"ok": True, "message": "Обновление программы запущено. Ход виден в журнале ниже."}
+    target = args.get("version", "")
+    env = os.environ.copy()
+    if target != "":
+        if not isinstance(target, str) or not RELEASE_TAG.fullmatch(target) or vtuple(target[1:]) < vtuple(MIN_RELEASE[1:]):
+            return {"ok": False, "message": "Эту версию нельзя установить из LuCI."}
+        try:
+            release = release_info(json.loads(http_get(f"{RELEASES_URL}/tags/{target}", 1000000)))
+        except Exception:
+            return {"ok": False, "message": "Не удалось подтвердить выбранный релиз на GitHub."}
+        if not release or release["tag"] != target or not release["compatible"]:
+            return {"ok": False, "message": "У выбранного релиза нет совместимого архива установки."}
+        env.pop("SRC_TARBALL", None)
+        env.update(REPO=REPO, REF=target, DNEVNIK_RELEASE_SHA256=release["digest"])
+
+    import fcntl
+    with open(UPDATE_PID + ".launch", "a") as launch:
+        fcntl.flock(launch, fcntl.LOCK_EX)
+        if alive(UPDATE_PID):
+            return {"ok": False, "message": "Обновление программы уже идёт."}
+        if target and target[1:] == read_text(os.path.join(HOME, "VERSION")).strip():
+            return {"ok": False, "message": "Выбранная версия уже установлена."}
+        with open(UPDATE_LOG, "w") as out:
+            out.write(f"--- {datetime.now():%F %T} обновление программы{f' до {target}' if target else ''}\n")
+            out.flush()
+            proc = subprocess.Popen(["sh", script, "--luci"], env=env, stdin=subprocess.DEVNULL,
+                                    stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        with open(UPDATE_PID, "w") as f:
+            f.write(str(proc.pid))
+    return {"ok": True, "message": "Смена версии запущена. Ход виден в журнале ниже." if target
+            else "Обновление программы запущено. Ход виден в журнале ниже."}
 
 
 def set_config(args):
@@ -457,7 +524,8 @@ def logins_clear(_):
 
 METHODS = {
     "status": (status, {}), "log": (log, {"which": ""}), "refresh": (refresh, {}), "check_update": (check_update, {}),
-    "update": (update, {}), "set_config": (set_config, {"every": 0, "from": 0, "to": 0, "name": ""}),
+    "releases": (releases, {}), "update": (update, {"version": ""}),
+    "set_config": (set_config, {"every": 0, "from": 0, "to": 0, "name": ""}),
     "logout_begin": (logout_begin, {}), "logout_confirm": (logout_confirm, {"token": ""}), "logout_restore": (logout_restore, {}),
     "family_set": (family_set, {"password": "", "hint": ""}), "family_off": (family_off, {}),
     "remote_info": (remote_info, {}), "doctor": (doctor, {}),

@@ -11,7 +11,8 @@ var call = {
 	log: rpc.declare({ object: 'luci.dnevnik', method: 'log', params: [ 'which' ] }),
 	refresh: rpc.declare({ object: 'luci.dnevnik', method: 'refresh' }),
 	check_update: rpc.declare({ object: 'luci.dnevnik', method: 'check_update' }),
-	update: rpc.declare({ object: 'luci.dnevnik', method: 'update' }),
+	releases: rpc.declare({ object: 'luci.dnevnik', method: 'releases' }),
+	update: rpc.declare({ object: 'luci.dnevnik', method: 'update', params: [ 'version' ] }),
 	set_config: rpc.declare({ object: 'luci.dnevnik', method: 'set_config', params: [ 'every', 'from', 'to', 'name' ] }),
 	logout_begin: rpc.declare({ object: 'luci.dnevnik', method: 'logout_begin' }),
 	logout_confirm: rpc.declare({ object: 'luci.dnevnik', method: 'logout_confirm', params: [ 'token' ] }),
@@ -243,11 +244,13 @@ return view.extend({
 		var r = this.refs, u = st.updateResult || {};
 		if (u.state === 'ok') {
 			r.updbtn.style.display = 'none';
+			if (this.selectedUpdate) this.say(r.releaseNote, 'ok', 'Установлена версия ' + (u.version || st.version) + '.');
 			if (live) return this.finishUpdate(u.version || st.version);
 			this.say(r.updnote, 'ok', 'Обновление завершено: установлена версия ' + (u.version || st.version) + '.');
 		} else if (u.state === 'failed') {
 			r.progress.style.display = 'none';
 			r.which.value = 'update';
+			if (this.selectedUpdate) this.say(r.releaseNote, 'bad', u.message || 'Не удалось сменить версию.');
 			this.say(r.updnote, 'bad', 'Обновление не удалось: ' + (u.message || 'причина неизвестна') + ' Подробности в журнале ниже.');
 		} else {
 			this.say(r.updnote, 'warn', 'Обновление закончилось, но итог определить не удалось. Смотрите журнал ниже.');
@@ -326,6 +329,7 @@ return view.extend({
 		this.paintProgress(st);
 		if (r.updbtn.getAttribute('data-latest') && st.version === r.updbtn.getAttribute('data-latest')) r.updbtn.style.display = 'none';   // эта версия уже стоит
 		this.st = st;
+		this.paintReleaseChoice();
 		r.pill.className = 'dn-pill ' + p[0];
 		r.pill.textContent = p[1];
 		r.version.textContent = st.version || '—';
@@ -389,23 +393,72 @@ return view.extend({
 		});
 	},
 
-	doUpdate: function() {
+	loadReleases: function() {
+		var self = this, r = this.refs;
+		r.releaseLoad.disabled = true;
+		r.releasePicker.hidden = true;
+		this.say(r.releaseNote, '', 'Получаю список GitHub Releases…');
+		return call.releases().then(function(res) {
+			if (!res.ok) return self.say(r.releaseNote, 'warn', res.message);
+			self.releases = res.versions || [];
+			r.releaseSelect.replaceChildren(E('option', { value: '' }, 'Выберите версию'));
+			self.releases.forEach(function(item) {
+				var option = E('option', { value: item.tag }, item.tag + (item.tag === 'v' + res.current ? ' · установлена' :
+					!item.compatible ? ' · ' + item.reason : ''));
+				option.disabled = !item.compatible;
+				r.releaseSelect.appendChild(option);
+			});
+			if (self.releases.some(function(item) { return item.tag === 'v' + res.current && item.compatible; }))
+				r.releaseSelect.value = 'v' + res.current;
+			r.releasePicker.hidden = false;
+			self.paintReleaseChoice();
+			self.say(r.releaseNote, '', self.releases.length ? '' : 'Опубликованных версий пока нет.');
+		}).catch(function() {
+			self.say(r.releaseNote, 'warn', 'Не удалось получить список GitHub Releases.');
+		}).finally(function() { r.releaseLoad.disabled = false; });
+	},
+
+	releaseAction: function(tag) {
+		var chosen = tag.slice(1).split('.').map(Number);
+		var current = ((this.st && this.st.version) || '').split('.').map(Number);
+		for (var i = 0; i < 3; i++) {
+			if (chosen[i] < current[i]) return 'Откатиться';
+			if (chosen[i] > current[i]) return 'Обновиться';
+		}
+		return 'Установить';
+	},
+
+	paintReleaseChoice: function() {
+		var r = this.refs, selected = r.releaseSelect.value;
+		var item = (this.releases || []).find(function(release) { return release.tag === selected; });
+		var current = this.st && this.st.version, busy = !!(this.st && this.st.updating);
+		r.releaseSelect.disabled = busy;
+		r.releaseApply.disabled = busy || !item || !item.compatible || selected === 'v' + current;
+		r.releaseApply.textContent = item && selected !== 'v' + current ? this.releaseAction(selected) + ' до ' + selected : 'Установить версию';
+		r.releaseDetails.textContent = item ? item.notes || '' : '';
+	},
+
+	doUpdate: function(version) {
 		var self = this;
-		ui.showModal('Обновить программу?', [
-			E('p', 'Роутер скачает новую версию с GitHub и поставит её. Вход и данные не трогаются. Страница дневника на минуту может не открываться. После установки вы выйдете из LuCI и войдёте заново: так подхватывается новая версия страницы.'),
+		var action = version ? this.releaseAction(version) : 'Обновить';
+		ui.showModal(version ? action + ' до ' + version + '?' : 'Обновить программу?', [
+			E('p', 'Роутер скачает ' + (version || 'новую версию') + ' с GitHub. Данные, вход в Дневник.ру, семейный пароль и настройки сохраняются. После установки вы выйдете из LuCI. Войдите снова, чтобы открыть обновлённую страницу управления.'),
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'cbi-button', click: ui.hideModal }, 'Отмена'), ' ',
 				E('button', { 'class': 'cbi-button cbi-button-action', click: function() {
 					ui.hideModal();
-					return call.update().then(function(r) {
+					return (version ? call.update(version) : call.update()).then(function(r) {
 						self.say(self.refs.updnote, r.ok ? 'ok' : 'bad', r.message);
+						if (version) self.say(self.refs.releaseNote, r.ok ? 'ok' : 'bad', r.message);
 						if (r.ok) {
+							self.selectedUpdate = version;
 							self.refs.which.value = 'update'; self.wasUpdating = true; self.finishing = false;   // даже если закончится до первого опроса, итог покажем
 							self.refs.progress.style.display = ''; self.refs.fill.style.width = '3%'; self.refs.bartext.textContent = '3% · Запускаю обновление…';
+							self.refs.releaseApply.disabled = true;
 						}
 						return self.poll();
 					});
-				} }, 'Обновить')
+				} }, action)
 			])
 		]);
 	},
@@ -505,6 +558,15 @@ return view.extend({
 		r.refresh = E('button', { 'class': 'cbi-button cbi-button-action', click: function() { return self.doRefresh(); } }, 'Обновить сейчас');
 		r.check = E('button', { 'class': 'cbi-button', click: function() { return self.doCheck(); } }, 'Проверить новую версию');
 		r.updbtn = E('button', { 'class': 'cbi-button cbi-button-apply', style: 'display:none', click: function() { return self.doUpdate(); } }, 'Обновить');
+		r.releaseNote = E('div', { 'class': 'dn-note', style: 'display:none' });
+		r.releaseLoad = E('button', { 'class': 'cbi-button', type: 'button', click: function() { return self.loadReleases(); } }, 'Загрузить версии с GitHub');
+		r.releaseSelect = E('select', { 'class': 'cbi-input-select', 'aria-label': 'Версия GitHub', change: function() { self.paintReleaseChoice(); } },
+			[ E('option', { value: '' }, 'Выберите версию') ]);
+		r.releaseApply = E('button', { 'class': 'cbi-button cbi-button-apply', type: 'button', disabled: true,
+			click: function() { if (!r.releaseApply.disabled) return self.doUpdate(r.releaseSelect.value); } }, 'Установить версию');
+		r.releaseDetails = E('p', { 'class': 'dn-hint' });
+		r.releasePicker = E('div', {}, [ E('div', { 'class': 'dn-btns' }, [ r.releaseSelect, r.releaseApply ]), r.releaseDetails ]);
+		r.releasePicker.hidden = true;
 		r.logout = E('button', { 'class': 'cbi-button cbi-button-negative', click: function() { return self.doLogout(); } }, 'Выйти из аккаунта');
 		r.restore = E('button', { 'class': 'cbi-button', style: 'display:none', click: function() { return self.doRestore(); } }, 'Вернуть прежний вход');
 		r.open = E('a', { 'class': 'cbi-button cbi-button-action', href: st.url, target: '_blank', rel: 'noopener' }, 'Открыть дневник');
@@ -557,6 +619,11 @@ return view.extend({
 				]),
 				E('div', { 'class': 'dn-btns' }, [ r.open, r.refresh, r.check, r.updbtn, r.logout, r.restore ]),
 				r.note, r.updnote, r.news, r.progress
+			]),
+			E('div', { 'class': 'dn-card' }, [
+				E('p', { 'class': 'dn-title' }, 'Версии из GitHub Releases'),
+				E('p', { 'class': 'dn-hint' }, 'Выберите совместимую версию для обновления или отката. Данные и настройки сохранятся.'),
+				r.releaseLoad, r.releasePicker, r.releaseNote
 			]),
 			E('div', { 'class': 'dn-card' }, [
 				E('div', { 'class': 'dn-head' }, [ E('p', { 'class': 'dn-title' }, 'Пароль семьи'), r.fpill ]),

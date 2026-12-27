@@ -3,7 +3,7 @@
 		"description": "Дневник: состояние, обновление, настройки",
 		"read": {
 			"ubus": {
-				"luci.dnevnik": [ "status", "log", "check_update", "remote_info", "doctor", "devices_list" ]
+				"luci.dnevnik": [ "status", "log", "check_update", "releases", "remote_info", "doctor", "devices_list" ]
 			}
 		},
 		"write": {

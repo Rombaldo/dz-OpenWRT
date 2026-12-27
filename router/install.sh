@@ -27,9 +27,13 @@ umask 022
 APP=/root/dnevnik
 WWW=/tmp/dnevnik-www
 TOKEN_FILE=/root/.dnevnik-token
-TMP=/tmp/dnevnik-install
+# Для управления версиями эта метка сохраняется и при откате.
+# DNEVNIK_LUCI_RELEASES
+RELEASE_SHA256="${DNEVNIK_RELEASE_SHA256:-}"
+TMP=""
+PREVIOUS=0
 # Репозиторий и версия не запоминаются: берётся имя из этого скрипта, если не задано REPO=... и REF=... при запуске
-REPO="${REPO:-Rombaldo/dnevnik-OpenWRT}"
+REPO="${REPO:-Rombaldo/dz-OpenWRT}"
 REF="${REF:-main}"
 
 LUCI=auto
@@ -46,7 +50,29 @@ for arg in "$@"; do
 done
 
 say() { echo "==> $*"; }
-die() { echo "ОШИБКА: $*" >&2; rm -rf "$TMP"; exit 1; }
+die() { echo "ОШИБКА: $*" >&2; exit 1; }
+
+cleanup() {
+    result=$?
+    trap - EXIT
+    if [ "$result" -ne 0 ] && [ "$PREVIOUS" = "1" ]; then
+        if rm -rf "$APP/web" "$APP/router" "$APP/luci" && tar xf "$TMP/previous.tar" -C "$APP"; then
+            cp "$APP/router/dnevnik.init" /etc/init.d/dnevnik && chmod 755 /etc/init.d/dnevnik || true
+            [ "$LUCI" != "1" ] || sh "$APP/router/luci.sh" install >/dev/null 2>&1 || true
+            if /etc/init.d/dnevnik restart >/dev/null 2>&1; then
+                say "Восстановлена версия $OLD."
+            else
+                echo "ОШИБКА: прежние файлы восстановлены, но служба не запустилась." >&2
+            fi
+        else
+            echo "ОШИБКА: не удалось восстановить прежние файлы. Копия: $TMP/previous.tar" >&2
+            exit "$result"
+        fi
+    fi
+    [ -z "$TMP" ] || rm -rf "$TMP"
+    exit "$result"
+}
+trap cleanup EXIT
 
 # >>> netlib
 PROXY_HP="${DNEVNIK_PROXY:-127.0.0.1:7890}"
@@ -109,8 +135,15 @@ fi
 python3 -c "import ssl, hashlib, http.cookiejar, urllib.request, argparse, json" 2>/dev/null || die "в Python не хватает модулей"
 
 # 2. Скачиваю программу
-rm -rf "$TMP"; mkdir -p "$TMP"
-if [ -n "$SRC_TARBALL" ]; then
+TMP=$(mktemp -d /tmp/dnevnik-install.XXXXXX) || die "не удалось создать временную папку"
+if [ -n "$RELEASE_SHA256" ]; then
+    printf '%s\n' "$REF" | grep -Eq '^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$' || die "неверный тег релиза"
+    printf '%s\n' "$RELEASE_SHA256" | grep -Eq '^[0-9a-f]{64}$' || die "неверная контрольная сумма архива"
+    URL="https://github.com/$REPO/releases/download/$REF/dnevnik-openwrt-$REF.tar.gz"
+    say "Скачиваю архив релиза $REF с GitHub…"
+    net_try wget -q -T 45 -O "$TMP/src.tar.gz" "$URL" || die "не удалось скачать архив релиза $REF"
+    printf '%s  %s\n' "$RELEASE_SHA256" "$TMP/src.tar.gz" | sha256sum -c - >/dev/null 2>&1 || die "контрольная сумма архива релиза не совпала"
+elif [ -n "$SRC_TARBALL" ]; then
     say "Беру архив $SRC_TARBALL"
     cp "$SRC_TARBALL" "$TMP/src.tar.gz"
 else
@@ -149,18 +182,39 @@ fi
 NEW=$(cat "$SRC/VERSION")
 
 # 3. Раскладываю (data/ и config.json не трогаю)
+KEEP_LUCI=0
+if [ "$LUCI" = "1" ] && [ -f "$APP/luci/rpcd/luci.dnevnik" ] &&
+        grep -Fxq '# DNEVNIK_LUCI_RELEASES' "$APP/router/install.sh" 2>/dev/null &&
+        ! grep -Fxq '# DNEVNIK_LUCI_RELEASES' "$SRC/router/install.sh"; then
+    cp -p "$APP/router/install.sh" "$TMP/luci-installer.sh"
+    KEEP_LUCI=1
+fi
+if [ -n "$RELEASE_SHA256" ]; then
+    [ "v$NEW" = "$REF" ] || die "версия внутри архива отличается от выбранной"
+    set -- VERSION core.py auth.py devices.py notify.py push.py sync.py web router luci
+    [ ! -f "$APP/attachments.py" ] || set -- "$@" attachments.py
+    tar cf "$TMP/previous.tar" -C "$APP" "$@" || die "не удалось сохранить прежние файлы программы"
+    PREVIOUS=1
+fi
 say "Устанавливаю версию $NEW (была: $OLD)…"
-mkdir -p "$APP/data"; chmod 700 "$APP/data"
-rm -rf "$APP/web" "$APP/router" "$APP/luci"
+if [ ! -d "$APP/data" ]; then
+    mkdir -p "$APP/data"; chmod 700 "$APP/data"
+fi
+rm -rf "$APP/web" "$APP/router"
 cp -r "$SRC/web" "$SRC/router" "$APP/"
-[ -d "$SRC/luci" ] && cp -r "$SRC/luci" "$APP/"
+if [ "$KEEP_LUCI" = "1" ]; then
+    cp -p "$TMP/luci-installer.sh" "$APP/router/install.sh"
+else
+    rm -rf "$APP/luci"
+    [ ! -d "$SRC/luci" ] || cp -r "$SRC/luci" "$APP/"
+fi
 cp -f "$SRC/core.py" "$SRC/auth.py" "$SRC/devices.py" "$SRC/notify.py" "$SRC/push.py" "$SRC/sync.py" "$SRC/VERSION" "$APP/"
 [ ! -f "$SRC/attachments.py" ] || cp -f "$SRC/attachments.py" "$APP/"
 [ -f "$APP/config.json" ] || cp "$SRC/config.example.json" "$APP/config.json"
 chmod 755 "$APP"/router/*.sh "$APP"/router/*.cgi "$APP"/router/*.py "$APP"/router/dnevnik.init
 [ -f "$APP/luci/rpcd/luci.dnevnik" ] && chmod 755 "$APP/luci/rpcd/luci.dnevnik"
 rm -f "$APP/.source"   # старые версии установщика запоминали имя репозитория
-chown -R root:root "$APP"
+[ -n "$RELEASE_SHA256" ] || chown -R root:root "$APP"
 
 # 4. Служба и расписание
 say "Включаю службу и расписание…"
@@ -170,8 +224,6 @@ grep -q "dnevnik/router/sync.sh" /etc/crontabs/root 2>/dev/null || echo "*/20 6-
 /etc/init.d/cron enable >/dev/null 2>&1 || true
 /etc/init.d/cron restart >/dev/null 2>&1 || true
 /etc/init.d/dnevnik restart 2>&1 | grep -v "Not found" || true
-rm -rf "$TMP"
-
 # 4а. Страница в LuCI (по выбору)
 LUCI_MSG=""
 if [ "$LUCI" = "1" ]; then
@@ -189,8 +241,9 @@ for i in 1 2 3 4 5 6 7 8 9 10; do
     sleep 2
 done
 [ "$OK" = "1" ] || die "версия установлена, но страница на порту 8765 не отвечает: смотрите logread | tail"
+PREVIOUS=0
 
-DOMAIN=$(uci -q get dhcp.@dnsmasq[0].domain); DOMAIN="${DOMAIN:-lan}"
+DOMAIN=$(uci -q get dhcp.@dnsmasq[0].domain 2>/dev/null || true); DOMAIN="${DOMAIN:-lan}"
 LANIP=$(lan_ip)
 NAME_OK=0
 for i in 1 2 3 4 5; do

@@ -70,7 +70,7 @@ class FilesInSyncTests(unittest.TestCase):
         self.assertIn('name_resolves "dnevnik.$DOMAIN" "$LANIP"', s)
         self.assertIn("local_get http://127.0.0.1:8765/index.html", s)
         self.assertNotIn("wget -q -T 3 -O /dev/null http://127.0.0.1", s.split(END)[1])   # локальная проверка не идёт через прокси
-        self.assertEqual(s.count("net_try wget"), 2)                                    # обе загрузки (с токеном и без)
+        self.assertEqual(s.count("net_try wget"), 3)                                    # архив релиза и загрузки по тегу с токеном и без
         self.assertIn("net_try apk add", s)
         self.assertIn("net_try opkg install", s)
         self.assertIn("drop_proxy", s.split(END)[1])
