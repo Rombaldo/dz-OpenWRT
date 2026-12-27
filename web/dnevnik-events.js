@@ -98,7 +98,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   const ld = e.target.closest("[data-lesson-done]");
-  if (ld) { const done = store.get("done", {}), k = ld.dataset.lessonDone; done[k] ? delete done[k] : (done[k] = 1); store.set("done", done); renderScreen(); render(); return; }
+  if (ld) { toggleHomework(ld.dataset.lessonDone); return; }
   const ch = e.target.closest("[data-copy-hw]");
   if (ch) { const [d, li] = ch.dataset.copyHw.split("|"); const l = data.days.find((x) => x.date === d)?.lessons[Number(li)]; if (l) copyText(l.homework, "Задание скопировано"); return; }
   const pa = e.target.closest("[data-pass]");
@@ -146,7 +146,7 @@ document.addEventListener("click", (e) => {
   const fl = e.target.closest("[data-flip]");
   if (fl) { setSetting(fl.dataset.flip, !settings[fl.dataset.flip]); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   if (e.target.closest("[data-clear-done]")) {
-    if (!askClearDone) askClearDone = true; else { try { localStorage.removeItem("done"); } catch {} askClearDone = false; }
+    if (!askClearDone) askClearDone = true; else { changeHomework({ action: "clear" }); askClearDone = false; }
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
   }
   if (e.target.closest("[data-reset-settings]")) {
@@ -233,12 +233,9 @@ document.addEventListener("click", (e) => {
     if (entering) { const m = $("#main"); m.classList.remove("slide-l", "slide-r"); void m.offsetWidth; m.classList.add(order.indexOf(tab) >= from ? "slide-r" : "slide-l"); }
     return;
   }
-  const check = e.target.closest(".check");
+  const check = e.target.closest(".strip .check");
   if (check) {
-    const strip = check.closest(".strip"), done = store.get("done", {}), k = strip.dataset.key;
-    done[k] ? delete done[k] : (done[k] = 1);
-    store.set("done", done);
-    const y = window.scrollY; render(); window.scrollTo(0, y);
+    toggleHomework(check.closest(".strip").dataset.key);
     return;
   }
   if (e.target.closest("[data-past]")) { showPast = !showPast; render(); return; }
@@ -267,4 +264,6 @@ $("#refresh").addEventListener("click", async () => {
 });
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !window.__DATA__ && !locked) load(); });
+window.addEventListener("online", syncHomework);
+if (!window.__DATA__) setInterval(() => { if (!document.hidden) void syncHomework(); }, 10000);
 load();

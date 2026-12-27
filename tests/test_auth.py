@@ -11,6 +11,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -351,6 +352,42 @@ class RouterCgiTests(unittest.TestCase):
         page = json.loads(payload)
         self.assertEqual(page["student"]["name"], "СЕКРЕТНОЕ-ИМЯ")
         self.assertIs(page["status"]["family"], True)
+
+    def test_homework_marks_are_private_and_retries_do_not_restore_an_unchecked_task(self):
+        ids = self.home / "data" / "ids.json"
+        ids.write_text('{"personId": 123}')
+        cookie = self.login_cookie()
+        extra = {"QUERY_STRING": "homework=1", "CONTENT_TYPE": "application/json"}
+        self.assertEqual(self.cgi("data.cgi", method="GET", extra=extra)[0], 401)
+        code, page, _, _ = self.cgi("data.cgi", method="GET", cookie=cookie)
+        self.assertEqual(code, 200)
+        snapshot = json.loads(page)["homework"]
+        key = "2026-11-12|Математика|1"
+        change = {"scope": snapshot["scope"], "action": "set", "id": "a" * 32, "key": key, "done": True}
+        self.assertEqual(self.cgi("data.cgi", body=change, extra=extra)[0], 401)
+
+        def mutate(payload):
+            status, body, _, _ = self.cgi("data.cgi", body=payload, cookie=cookie, extra=extra)
+            self.assertEqual(status, 200)
+            return json.loads(body)["done"]
+
+        self.assertEqual(mutate(change), {key: 1})
+        code, body, _, _ = self.cgi("data.cgi", method="GET", cookie=cookie, extra=extra)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body)["done"], {key: 1})
+        self.assertEqual(mutate({**change, "id": "b" * 32, "done": False}), {})
+        self.assertEqual(mutate(change), {})  # повтор уже принятого запроса
+        self.assertEqual(mutate({"scope": snapshot["scope"], "id": "c" * 32, "action": "merge", "keys": [key]}), {})
+        second = "2026-11-12|История|2"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(mutate, [{**change, "id": "e" * 32}, {**change, "id": "f" * 32, "key": second}]))
+        self.assertEqual(json.loads(self.cgi("data.cgi", method="GET", cookie=cookie, extra=extra)[1])["done"], {key: 1, second: 1})
+        self.assertEqual(mutate({"scope": snapshot["scope"], "id": "1" * 32, "action": "clear"}), {})
+        self.assertEqual(mutate({"scope": snapshot["scope"], "id": "2" * 32, "action": "merge", "keys": [key]}), {})
+        self.assertEqual((ids.parent / "homework.json").stat().st_mode & 0o777, 0o600)
+        ids.write_text('{"personId": 456}')
+        self.assertEqual(self.cgi("data.cgi", body={**change, "id": "d" * 32}, cookie=cookie, extra=extra)[0], 409)
+        self.assertEqual(json.loads(self.cgi("data.cgi", method="GET", cookie=cookie, extra=extra)[1])["done"], {})
 
     def test_attachment_preview_keeps_the_family_password_gate(self):
         cookie = self.login_cookie()

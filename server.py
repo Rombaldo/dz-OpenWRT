@@ -45,6 +45,10 @@ def auth_dir():
     return AUTH_DIR or (None if DEMO else fetcher.DATA)
 
 
+def homework_dir():
+    return AUTH_DIR if DEMO else fetcher.DATA
+
+
 def worker():
     while True:
         now = datetime.now()
@@ -131,6 +135,18 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def do_POST(self):
+        if self.path == "/cgi-bin/data?homework=1":
+            if self.locked():
+                return
+            directory = homework_dir()
+            if directory is None:
+                return self.send(404, '{"ok": false}', MIME[".json"])
+            length = self.headers.get("Content-Length", "")
+            if (self.headers.get_content_type() != "application/json" or not length.isascii() or not length.isdigit()
+                    or len(length) > 6 or int(length) > core.HOMEWORK_BODY_LIMIT):
+                return self.send(400, '{"ok": false}', MIME[".json"])
+            code, body = core.homework_request(directory, "POST", self.rfile.read(int(length)))
+            return self.send(code, json.dumps(body, ensure_ascii=False), MIME[".json"], {"Cache-Control": "no-store"})
         if self.path == "/cgi-bin/auth":   # тот же адрес и те же правила, что на роутере
             d = auth_dir()
             if d is None:
@@ -210,12 +226,22 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/data.json", "/cgi-bin/data"):   # /cgi-bin/data - тот же адрес, что на роутере
             if self.locked():
                 return
-            preview = parse_qs(query).get("preview")
+            params = parse_qs(query)
+            directory = homework_dir()
+            if params.get("homework") == ["1"]:
+                code, body = core.homework_request(directory) if directory is not None else (404, {"ok": False})
+                return self.send(code, json.dumps(body, ensure_ascii=False), MIME[".json"], {"Cache-Control": "no-store"})
+            preview = params.get("preview")
             if preview:
                 import attachments
                 code, content_type, body = attachments.preview(read_data(), preview[0])
                 return self.send(code, body, content_type, {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
-            return self.send(200, json.dumps(read_data(), ensure_ascii=False), MIME[".json"])
+            body = read_data()
+            if directory is not None:
+                code, state = core.homework_request(directory)
+                if code == 200:
+                    body["homework"] = state
+            return self.send(200, json.dumps(body, ensure_ascii=False), MIME[".json"])
         if path == "/offline.html":  # страница с данными внутри: можно сохранить и открыть без сети
             if self.locked():
                 return

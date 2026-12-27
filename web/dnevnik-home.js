@@ -114,7 +114,7 @@ function dayCard(d, done, focusId, paged = false) {
     const s = subj(l.subject), key = keyOf(l), isDone = !!done[key];
     const strip = hasHw(l) ? `<div class="strip ${isDone ? "done" : ""}" data-key="${esc(key)}">
         <div class="stext">${!noHw(l.homework) ? `<div class="text">${esc(l.homework)}</div>` : ""}${fileChips(l, `${d.date}|${li}`)}</div>
-        <button class="check" aria-label="Сделано">✓</button></div>` : "";
+        <button type="button" class="check" aria-label="Сделано" aria-pressed="${isDone}">${isDone ? "✓" : ""}</button></div>` : "";
     return `<div class="lesson2 ${l.canceled ? "off" : ""}" style="${s.style}">
       <div class="lhead" data-toggle><span class="lic">${s.icon}</span>
         <div class="lt"><b>${esc(l.n)}. ${esc(l.subject)}</b><span>${esc(l.start)}–${esc(l.end)}${l.canceled ? " · урок отменён" : ""}</span></div>
@@ -151,7 +151,7 @@ const swipeHint = () => (settings.swipe ? `<div class="swipehint">Листай �
 function viewHw() {
   const focus = focusDate();
   const all = schoolDays();
-  const done = store.get("done", {});
+  const done = homeworkMarks();
   if (settings.hwMode === "pages" && all.length) {
     const dates = all.map((d) => d.date);
     if (!hwDate || !dates.includes(hwDate)) hwDate = focus ?? dates[dates.length - 1];
@@ -196,7 +196,7 @@ function viewImportant() {
   const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
   const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
   if (!days.some((day) => day.date === importantDate)) importantDate = days.find((day) => day.date >= today)?.date ?? days[days.length - 1]?.date;
-  const done = store.get("done", {}), recent = recentStrip();
+  const done = homeworkMarks(), recent = recentStrip();
   const cards = days.map((day) => `<section class="important-day" data-art="${dayIllustration(day, done)}" data-important-date="${esc(day.date)}">
     <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
     ${dayScheduleCard(day, today, mins, done)}</section>`).join("");

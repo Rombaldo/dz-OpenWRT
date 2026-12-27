@@ -1,10 +1,12 @@
 """Дымовой тест страницы в настоящем браузере: нет ошибок JavaScript, три вкладки рисуются."""
 import json
+import tempfile
 import threading
 import unittest
 from pathlib import Path
 from datetime import date, datetime, timedelta
 from http.server import ThreadingHTTPServer
+from unittest.mock import patch
 
 import server
 
@@ -176,6 +178,40 @@ class UiSmokeTests(unittest.TestCase):
         self.assertNotEqual(before, page.inner_text(".day .dprog b"))
         page.close()
         self.assertEqual(errors, [])
+
+    def test_important_homework_check_is_visible_and_syncs_between_devices(self):
+        a, errors_a = self.open(384, 790, touch=True, legacy_homework=False)
+        a.emulate_media(color_scheme="light", reduced_motion="reduce")
+        a.wait_for_selector(".important-day .strip .check")
+        day = a.evaluate("importantDate")
+        selector = f'.important-day[data-important-date="{day}"] .strip .check'
+        mark = a.locator(selector).first
+        mark.click()
+        self.assertEqual(mark.get_attribute("aria-pressed"), "true")
+        self.assertEqual(mark.inner_text(), "✓")
+        self.assertEqual(mark.evaluate("el => getComputedStyle(el).backgroundColor"), "rgb(35, 132, 57)")
+        self.assertEqual(mark.evaluate("el => getComputedStyle(el).color"), "rgb(255, 255, 255)")
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "ids.json").write_text('{"personId": 123}')
+            with patch.object(server, "AUTH_DIR", path):
+                b, errors_b = self.open(1440, 900, legacy_homework=False)
+                b.emulate_media(color_scheme="dark", reduced_motion="reduce")
+                b.evaluate("() => syncHomework()")
+                a.reload()
+                b.wait_for_selector(f'{selector}[aria-pressed="true"]', timeout=15000)
+                mirror = b.locator(selector).first
+                self.assertEqual(mirror.inner_text(), "✓")
+                self.assertEqual(mirror.evaluate("el => getComputedStyle(el).backgroundColor"), "rgb(35, 132, 57)")
+                mirror.click()
+                a.wait_for_function("(selector) => document.querySelector(selector)?.getAttribute('aria-pressed') === 'false'",
+                                    arg=selector, timeout=15000)
+                self.assertEqual(mark.inner_text(), "")
+                self.assertEqual(errors_b, [])
+                b.context.close()
+                a.context.close()
+        self.assertEqual(errors_a, [])
 
     def swipe(self, page, dx, dy=10):
         page.evaluate("""([dx, dy]) => {
@@ -937,6 +973,7 @@ class UiSmokeTests(unittest.TestCase):
         page.locator('#schedule-focus [data-share-homework]').click()
         self.assertIn("Домашнее задание", page.evaluate("window.sharedHomework"))
         page.get_by_role("button", name="Только ДЗ").click()
+        page.wait_for_selector('[data-plan-filter="homework"][aria-pressed="true"]')
         self.assertEqual(page.locator("#schedule-focus .lesson").count(), int(progress.get_attribute("max")))
         lesson = page.locator("#schedule-focus .lesson", has=page.locator(".strip .text")).first
         toggle = lesson.get_by_role("button", name="Домашнее задание выполнено")

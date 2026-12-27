@@ -33,7 +33,7 @@ BASE_LOCK = 30            # потом ждать 30 секунд, 1 минут�
 MAX_LOCK = 15 * 60
 
 NEED_PASSWORD = "Нужен пароль семьи."
-REASONS = {200: "OK", 400: "Bad Request", 401: "Unauthorized", 404: "Not Found", 405: "Method Not Allowed", 429: "Too Many Requests"}
+REASONS = {200: "OK", 400: "Bad Request", 401: "Unauthorized", 404: "Not Found", 405: "Method Not Allowed", 409: "Conflict", 429: "Too Many Requests"}
 
 
 def status_line(code):

@@ -1010,7 +1010,11 @@
     margin-inline: 0; background: var(--android-lesson-strip); border-radius: 13px;
   }
   .schedule-day .lesson .strip .check, .important-day .lesson .strip .check {
-    background: var(--original-surface); border-radius: 50%; box-shadow: none;
+    background: var(--original-surface); border-radius: 50%; box-shadow: inset 0 0 0 1px var(--original-blue);
+  }
+  .schedule-day .lesson .strip.done .check, .important-day .lesson .strip.done .check {
+    display: grid; place-items: center; padding: 0;
+    background: #238439; color: #fff; box-shadow: none;
   }
   .daybook-filter { margin: 4px auto; background: var(--original-surface); }
 

@@ -869,7 +869,7 @@ def fetch_teachers(client, ids, history, old=None, now=None):
 
 # ---------------------------------------------------------------- выход из аккаунта
 LOGOUT_FILES = ["session.json", "credentials.json", "ids.json", "history.json", "student.json", "years.json", "teachers.json", "rating.json", "marks.json", "rating-history.json",
-                "rating-check.json", "login-state.json"]
+                "rating-check.json", "login-state.json", "homework.json"]
 BACKUP_KEEP = 24 * 3600        # после выхода прежний вход можно вернуть в течение суток
 LOGOUT_MIN_WAIT = 2            # второе подтверждение раньше, чем через 2 секунды, не принимается
 LOGOUT_MAX_WAIT = 120          # и позже, чем через 2 минуты, тоже
@@ -1068,6 +1068,87 @@ def read_json(path, default):
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return default
+
+
+HOMEWORK_BODY_LIMIT = 128 * 1024
+HOMEWORK_KEY = re.compile(r"\d{4}-\d{2}-\d{2}\|[^\x00-\x1f]{1,200}\|\d{1,3}")
+
+
+def homework_scope(data_dir):
+    ids = read_json(Path(data_dir) / "ids.json", {})
+    person = ids.get("personId") if isinstance(ids, dict) else None
+    return hashlib.sha256(f"dnevnik-homework:{person}".encode()).hexdigest() if person else None
+
+
+def homework_state(data_dir, scope):
+    saved = read_json(Path(data_dir) / "homework.json", {})
+    if not isinstance(saved, dict) or saved.get("scope") != scope or not isinstance(saved.get("marks"), dict):
+        return {"scope": scope, "marks": {}, "skipImport": False, "recent": []}
+    return saved
+
+
+def homework_snapshot(state):
+    return {"scope": state["scope"], "done": {key: 1 for key, done in state["marks"].items() if done}}
+
+
+def homework_request(data_dir, method="GET", body=b""):
+    data_dir = Path(data_dir)
+    scope = homework_scope(data_dir)
+    if not scope:
+        return 404, {"ok": False}
+    if method == "GET":
+        return 200, homework_snapshot(homework_state(data_dir, scope))
+    if method != "POST":
+        return 405, {"ok": False}
+    if len(body) > HOMEWORK_BODY_LIMIT:
+        return 400, {"ok": False}
+    try:
+        change = json.loads(body)
+    except (ValueError, UnicodeError):
+        return 400, {"ok": False}
+    if not isinstance(change, dict):
+        return 400, {"ok": False}
+    if change.get("scope") != scope:
+        return 409, {"ok": False}
+    request_id = change.get("id")
+    if not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
+        return 400, {"ok": False}
+    action, key, done = change.get("action"), change.get("key"), change.get("done")
+    keys = change.get("keys")
+    if action == "set":
+        if not isinstance(key, str) or not HOMEWORK_KEY.fullmatch(key) or type(done) is not bool:
+            return 400, {"ok": False}
+    elif action == "merge":
+        if not isinstance(keys, list) or len(keys) > 256 or any(
+                not isinstance(item, str) or not HOMEWORK_KEY.fullmatch(item) for item in keys):
+            return 400, {"ok": False}
+    elif action != "clear":
+        return 400, {"ok": False}
+
+    import fcntl
+
+    fd = os.open(data_dir / "homework.lock", os.O_CREAT | os.O_RDWR, 0o600)
+    with os.fdopen(fd, "r+b") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if homework_scope(data_dir) != scope:
+            return 409, {"ok": False}
+        state = homework_state(data_dir, scope)
+        recent = state.get("recent", [])
+        if request_id in recent:
+            return 200, homework_snapshot(state)
+        if action == "set":
+            state["marks"][key] = done
+        elif action == "merge" and not state["skipImport"]:
+            for item in keys:
+                state["marks"].setdefault(item, True)
+        elif action == "clear":
+            state["marks"].clear()
+            state["skipImport"] = True
+        if len(state["marks"]) > 20000:
+            return 400, {"ok": False}
+        state["recent"] = (recent + [request_id])[-512:]
+        write_private(data_dir / "homework.json", json.dumps(state, ensure_ascii=False))
+        return 200, homework_snapshot(state)
 
 
 def public_payload(history, updated_at, status, cfg=None, version=None, student=None, years=None, teachers=None, rating=None, mark_info=None, rating_history=None, rating_check=None):

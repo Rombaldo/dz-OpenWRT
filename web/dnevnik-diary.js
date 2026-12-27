@@ -341,7 +341,7 @@ function viewPlan() {
     days.sort((a, b) => a.date.localeCompare(b.date));
   }
   const focus = days.find((day) => day.date >= today) ?? days[days.length - 1];
-  const done = store.get("done", {});
+  const done = homeworkMarks();
   const weekDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
   const sections = days.map((day) => {
     const date = esc(day.date), heading = `schedule-date-${date}`, first = parse(day.date);

@@ -180,6 +180,7 @@ async function load() {
     if (!r.ok || !body) throw new Error(r.status);
     locked = false;
     data = body;
+    adoptHomework(body.homework);
     store.set("cache", data);
     banner = "";
   } catch {
@@ -190,6 +191,7 @@ async function load() {
   }
   config = data?.config || {};
   render();
+  void syncHomework();
 }
 
 
@@ -305,7 +307,8 @@ async function finishLogout() {                      // второе подтв�
   confirmBusy = false; logoutToken = null;
   if (!r.ok) { confirmError = r.message || "Не получилось."; return render(); }
   confirmStep = 0;
-  try { localStorage.removeItem("cache"); localStorage.removeItem("done"); } catch {}      // на устройстве ничего от прежнего аккаунта не остаётся
+  try { localStorage.removeItem("cache"); } catch {}
+  forgetHomework();
   showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; savedDiaryPosition = null; clearScreens(); markKey = null;
   setupMsg = { ok: true, text: r.message || "Вы вышли из аккаунта." };
   data = null;
@@ -677,7 +680,8 @@ async function submitPass(form) {
 }
 async function passLogout() {                      // выйти на этом устройстве: пароль снова понадобится
   await api("cgi-bin/auth", { action: "logout" });
-  try { localStorage.removeItem("cache"); localStorage.removeItem("done"); } catch {}
+  try { localStorage.removeItem("cache"); } catch {}
+  forgetHomework();
   passForm = null; passMsg = null; showSettings = false; locked = true; lockMsg = null; data = null; render();
 }
 
@@ -712,7 +716,7 @@ function settingsView() {
       ${setSwitch("teachers", "Учителя рядом с уроками", "Фамилия и инициалы под названием урока.")}${Object.values(data?.teachers || {}).some((entries) => entries.length) ? '<button class="setbtn" type="button" data-pview="teachers">Учителя</button>' : ""}</div>
     <div class="set-card"><h2>Что открывать при запуске</h2>${setSeg("startTab", [["hw", "Важное"], ["plan", "Дневник"], ["marks", "Оценки"], ["homework", "Домашка"]])}</div>
     <div class="set-card"><h2>Порядок</h2>
-      <button class="setbtn ${askClearDone ? "asked" : ""}" data-clear-done>${askClearDone ? "Точно снять все отметки? Нажмите ещё раз" : "Снять все отметки «сделано»"}</button>
+      <button class="setbtn ${askClearDone ? "asked" : ""}" data-clear-done>${askClearDone ? `Снять все отметки${hasSharedHomeworkState() ? " на всех устройствах" : ""}? Нажмите ещё раз` : "Снять все отметки «сделано»"}</button>
       <button class="setbtn" data-reset-settings>Сбросить настройки</button></div>
     ${window.__DATA__ ? "" : `<div id="notifications">${notifyCard()}</div>`}
     ${window.__DATA__ || typeof data?.status?.family !== "boolean" ? "" : passCard()}

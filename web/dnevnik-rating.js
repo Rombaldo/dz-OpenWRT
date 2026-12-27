@@ -458,14 +458,14 @@ function photoScreen(sc) {
 function lessonScreen(sc) {
   const [date, li] = String(sc.key).split("|"), day = data.days.find((d) => d.date === date), l = day?.lessons[Number(li)];
   if (!l) return { html: scrTop("Урок") + `<div class="scr-note">Урок не найден.</div>`, theme: "light" };
-  const dt = parse(date), done = store.get("done", {}), dk = `${date}|${l.subject}|${l.n}`, isDone = !!done[dk];
+  const dt = parse(date), done = homeworkMarks(), dk = `${date}|${l.subject}|${l.n}`, isDone = !!done[dk];
   const teachers = teachersOf(l.subject).map((t) => t.name).filter(Boolean);
   const hw = !noHw(l.homework) ? l.homework : "";
   return { theme: "light", html: scrTop("Описание урока") + `<div class="ls-head"><small>${dt.getDate()} ${MONTHS[dt.getMonth()].toUpperCase()}, ${(WD[day.weekday] || "").toUpperCase()}<br>${esc(l.start)}–${esc(l.end)}</small>
       <div class="ls-n">${esc(l.n)} УРОК</div><h2>${esc(l.subject)}</h2><div class="ls-theme">${esc(l.theme || "Тема урока пока не указана")}</div></div>
     ${l.marks.length ? `<h3 class="ls-h">Отметки</h3><div class="ls-box">${l.marks.map((m, mi) => `<div class="ls-mark">${tapMark(date, Number(li), mi, m, l.subject)}<span>${esc(m.work || "")}</span></div>`).join("")}</div>` : ""}
     ${hw || (l.files || []).length ? `<h3 class="ls-h">Домашнее задание к уроку</h3><div class="ls-box"><div class="ls-hw ${isDone ? "done" : ""}"><span>${esc(hw)}</span>
-      <button class="check ${isDone ? "on" : ""}" data-lesson-done="${esc(dk)}" aria-label="Сделано">✓</button></div>${fileChips(l, sc.key)}
+      <button type="button" class="check ${isDone ? "on" : ""}" data-lesson-done="${esc(dk)}" aria-label="Сделано" aria-pressed="${isDone}">${isDone ? "✓" : ""}</button></div>${fileChips(l, sc.key)}
       ${hw ? `<button class="lnk center" data-copy-hw="${esc(`${date}|${li}`)}">Скопировать текст задания</button>` : ""}</div>` : ""}
     ${teachers.length ? `<h3 class="ls-h">Урок проводит</h3><div class="ls-box">${teachers.map((t) => `<div class="ls-t"><i>${esc(t.split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase())}</i>${esc(t)}</div>`).join("")}</div>` : ""}` };
 }
