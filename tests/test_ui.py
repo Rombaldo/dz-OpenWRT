@@ -67,6 +67,40 @@ class UiSmokeTests(unittest.TestCase):
     def test_tablet(self):
         self.check_tabs(1280, 800)
 
+    def test_profile_settings_back_restores_scroll_and_hides_tabs(self):
+        page, errors = self.open(384, 480, legacy_homework=False)
+        page.locator('[data-tab="profile"]').click()
+        page.locator("[data-profile-settings]").evaluate(
+            "el => el.addEventListener('click', () => window.testProfileScroll = window.scrollY, { once: true })"
+        )
+        page.locator("[data-profile-settings]").click()
+        profile_scroll = page.evaluate("window.testProfileScroll")
+        self.assertGreater(profile_scroll, 0)
+        self.assertFalse(page.locator("nav.tabs").is_visible())
+        self.assertTrue(page.locator('[role="group"][aria-labelledby="theme-heading"]').is_visible())
+        page.go_back()
+        self.assertTrue(page.locator('[data-tab="profile"][aria-current="page"]').is_visible())
+        self.assertAlmostEqual(page.evaluate("window.scrollY"), profile_scroll, delta=2)
+        page.close()
+        self.assertEqual(errors, [])
+
+    def test_grades_filter_sheet_can_select_and_return(self):
+        page, errors = self.open(384, 790, legacy_homework=False)
+        page.locator('[data-tab="marks"]').click()
+        year = page.locator('[data-grade-picker="year"]')
+        year.click()
+        page.get_by_role("dialog", name="Учебный год").wait_for()
+        page.go_back()
+        self.assertTrue(year.evaluate("el => el === document.activeElement"))
+        page.locator('[data-grade-picker="period"]').click()
+        picker = page.get_by_role("dialog", name="Периоды")
+        picker.get_by_role("button", name="1 триместр").click()
+        picker.get_by_role("button", name="Выбрать").click()
+        picker.wait_for(state="hidden")
+        self.assertEqual(page.locator('[data-grade-picker="period"]').inner_text(), "1 триместр")
+        page.close()
+        self.assertEqual(errors, [])
+
     def test_done_checkbox_updates_progress(self):
         page, errors = self.open(375, 812)
         before = page.inner_text(".day .dprog b")

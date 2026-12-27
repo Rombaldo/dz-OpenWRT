@@ -222,15 +222,36 @@ function viewYears() {
   return out + `</div>` + att;
 }
 
+const gradePeriodLabel = (year, term) => term.name || `${term.number} ${year.periodLabel === "тр" ? "триместр" : "период"}`;
+
+function gradePickerScreen(sc) {
+  const years = data.years, year = years[yearIdx] || years[0];
+  const { kind } = sc;
+  const byYear = kind === "year";
+  const title = byYear ? "Учебный год" : "Периоды";
+  const current = byYear ? String(yearIdx) : termSel[year.label] || String(year.terms.at(-1)?.number ?? "");
+  const options = byYear ? years.map((item, index) => [String(index), item.label]) :
+    year.terms.map((item) => [String(item.number), gradePeriodLabel(year, item)]);
+  sc.value ??= options.some(([value]) => value === current) ? current : options[0]?.[0];
+  return { html: `<button class="grade-sheet-backdrop" data-scr-back type="button" tabindex="-1" aria-hidden="true"></button>
+    <section class="grade-sheet" role="dialog" aria-modal="true" aria-labelledby="grade-sheet-title">
+      <h2 id="grade-sheet-title">${title}</h2>
+      ${options.map(([value, name]) => `<button type="button" data-grade-select="${kind}" data-value="${esc(value)}"
+        aria-pressed="${sc.value === value}">${esc(name)}${sc.value === value ? nativeIcon("check") : ""}</button>`).join("")}
+      <button class="grade-sheet-confirm" type="button" data-grade-confirm>Выбрать</button>
+    </section>` };
+}
+
 function viewMarks() {
   const years = data.years || [];
   const hasYears = years.length > 0;
   const year = years[yearIdx] || years[0];
   const period = year && (termSel[year.label] || String(year.terms.at(-1)?.number ?? ""));
+  const term = year?.terms.find((item) => String(item.number) === period);
   const controls = hasYears ? `<div class="grade-controls">
-    <label class="grade-year"><select aria-label="Учебный год" data-grade-year>${years.map((item, index) => `<option value="${index}"${item === year ? " selected" : ""}>${esc(item.label)}</option>`).join("")}</select></label>
-    <select aria-label="Учебный период" data-grade-period><option value=""${!period || period === "final" ? " selected" : ""} disabled>Период</option>${year.terms.map((item) => `<option value="${esc(item.number)}"${String(item.number) === period ? " selected" : ""}>${esc(item.number)} ${year.periodLabel === "тр" ? "триместр" : "период"}</option>`).join("")}</select>
-    <button type="button" data-grade-final>Итоговые</button></div>` : "";
+    <button type="button" data-grade-picker="year" aria-haspopup="dialog" aria-label="Учебный год, ${esc(year.label)}">${nativeIcon("calendar")}<span>${esc(year.label)}</span></button>
+    <button type="button" data-grade-picker="period" aria-haspopup="dialog"${year.terms.length ? "" : " disabled"}><span>${term ? esc(gradePeriodLabel(year, term)) : "Период"}</span></button>
+    <button type="button" data-grade-final aria-pressed="${marksView === "years" && period === "final"}">Итоговые</button></div>` : "";
   const tabs = hasYears ? seg([["now", "Сейчас"], ["years", "Годы и итоги"], ["att", "Посещаемость"]], marksView, "data-mview", "three") : "";
   const surface = (content) => `${studentContext()}${controls}<section class="grades-body">${content}${tabs}</section>`;
   if (hasYears && marksView === "years") return [surface(viewYears()), ""];

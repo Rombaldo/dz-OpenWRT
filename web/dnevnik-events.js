@@ -1,13 +1,9 @@
 // ---------- События ----------
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && screens.at(-1)?.t === "gradePicker") backScreen();
+});
 document.addEventListener("input", (e) => { if (e.target.matches?.("input[data-pname]")) pushState.name = e.target.value.slice(0, 30); });
 document.addEventListener("change", (e) => {
-  if (e.target.matches("[data-grade-year], [data-grade-period]")) {
-    if (e.target.matches("[data-grade-year]")) yearIdx = Number(e.target.value);
-    else termSel[data.years[yearIdx].label] = e.target.value;
-    marksView = "years";
-    render();
-    return;
-  }
   if (e.target.matches?.("input[data-pname]") && pushState.subscribed) {          // имя устройства сохраняем, когда закончили печатать
     pushState.name = e.target.value.slice(0, 30);
     (async () => { const sub = await (await pushReg())?.pushManager.getSubscription(); if (sub) await api("cgi-bin/push", { action: "update", endpoint: sub.endpoint, name: pushState.name }); })();
@@ -110,8 +106,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest("[data-settings-close]")) {
-    if (profileSettingsInHistory && history.state?.profileSettings) history.back();
-    else { showSettings = false; render(); window.scrollTo(0, 0); }
+    closeSettings();
     return;
   }
   const supportMail = e.target.closest("[data-profile-support-mail]");
@@ -129,7 +124,7 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-profile-settings]")) { $("#gear").click(); return; }
   if (e.target.closest("[data-daybook-retry]")) { $("#refresh").click(); return; }
-  if (e.target.closest("[data-open-homework]")) { tab = "homework"; showSettings = false; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-open-homework]")) { closeSettings(() => { tab = "homework"; }); return; }
   const importantStep = e.target.closest("[data-important-step]");
   if (importantStep) {
     const list = $(".important-days"), days = [...list.children];
@@ -166,6 +161,28 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-setup-cancel]")) { showSetup = false; setupMsg = null; render(); return; }
   if (e.target.closest("[data-restore]")) { restoreLogin(); return; }
   if (e.target.closest("[data-setup]")) { showSetup = !showSetup; setupMsg = null; render(); window.scrollTo(0, 0); return; }
+  const gradePicker = e.target.closest("[data-grade-picker]");
+  if (gradePicker) {
+    openScreen({ t: "gradePicker", kind: gradePicker.dataset.gradePicker });
+    ($('#screen .grade-sheet [aria-pressed="true"]') || $("#screen .grade-sheet-confirm"))?.focus();
+    return;
+  }
+  const gradeOption = e.target.closest("[data-grade-select]");
+  if (gradeOption) {
+    screens.at(-1).value = gradeOption.dataset.value;
+    renderScreen();
+    $('#screen .grade-sheet [aria-pressed="true"]')?.focus();
+    return;
+  }
+  if (e.target.closest("[data-grade-confirm]")) {
+    const { kind, value } = screens.at(-1);
+    if (kind === "year") yearIdx = Number(value);
+    else termSel[data.years[yearIdx].label] = value;
+    marksView = "years";
+    render();
+    backScreen();
+    return;
+  }
   if (e.target.closest("[data-grade-final]")) {
     const year = data.years[yearIdx];
     if (year) termSel[year.label] = "final";
@@ -180,7 +197,7 @@ document.addEventListener("click", (e) => {
   const at = e.target.closest("[data-aterm]");
   if (at) { const y = (data.years || [])[yearIdx]; if (y) attTerm[y.label] = at.dataset.aterm; attDay = null; render(); return; }
   const pv = e.target.closest("[data-pview]");
-  if (pv) { tab = "plan"; planView = pv.dataset.pview; showSettings = false; render(); window.scrollTo(0, 0); return; }
+  if (pv) { closeSettings(() => { tab = "plan"; planView = pv.dataset.pview; }); return; }
   const filter = e.target.closest("[data-plan-filter]");
   if (filter) { planHomeworkOnly = filter.dataset.planFilter === "homework"; render(); return; }
   const yb = e.target.closest("[data-year]");
@@ -218,6 +235,7 @@ document.addEventListener("click", (e) => {
 
 $("#gear").addEventListener("click", () => {
   if (!showSettings && tab === "profile") {
+    profileScroll = window.scrollY;
     try {
       history.pushState({ profileSettings: true }, "");
       profileSettingsInHistory = true;

@@ -691,17 +691,16 @@ function settingsView() {
   const themes = [["light", "Светлая"], ["dark", "Темная"], ["auto", "Системная"]];
   return `<div class="settings"><div class="settings-native-header">
     <button class="back" data-settings-close aria-label="Назад">${nativeIcon("back")}</button><h1>Настройки и темная тема</h1></div>
-    <div class="set-hero">${schoolScene()}</div>
-    <div class="set-card native-rating-switch"><h2>Рейтинг</h2>
-      ${setSwitch("showRating", "Показывать рейтинг")}
-      ${setSwitch("showImportantRating", "Показывать рейтинг во «Важном»")}
-      ${setSwitch("showSavedRating", "Показывать последнее доступное место", "Если Дневник.ру не вернул свежее место.")}</div>
-    <h2 class="settings-theme-heading">Тема оформления</h2>
-    <div class="native-themes" role="group" aria-label="Тема оформления">${themes.map(([key, title]) =>
+    <div class="native-rating-switch">${setSwitch("showRating", "Показывать рейтинг")}</div>
+    <h2 class="settings-theme-heading" id="theme-heading">Тема оформления</h2>
+    <div class="native-themes" role="group" aria-labelledby="theme-heading">${themes.map(([key, title]) =>
       `<button type="button" class="native-theme" data-set="theme" data-val="${key}" aria-pressed="${settings.theme === key}">
         ${key === "auto" ? "" : `<i class="${key}" aria-hidden="true"></i>`}<strong>${title}</strong>
         ${key === "auto" ? "<small>Такая же, как на устройстве</small>" : ""}
       </button>`).join("")}</div>
+    <div class="set-card"><h2>Рейтинг</h2>
+      ${setSwitch("showImportantRating", "Показывать рейтинг во «Важном»")}
+      ${setSwitch("showSavedRating", "Показывать последнее доступное место", "Если Дневник.ру не вернул свежее место.")}</div>
     <div class="set-card"><h2>Размер текста и кнопок</h2><p class="hint">Один размер на всех экранах: домашка, оценки и расписание.</p>
       ${setSeg("scale", [[0.8, "Мини"], [0.9, "Мелко"], [1, "Обычно"], [1.1, "Крупно"], [1.2, "Очень"]])}</div>
     <div class="set-card"><h2>Листание дней</h2>

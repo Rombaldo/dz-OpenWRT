@@ -68,11 +68,10 @@ class PlacementTests(MarksUiBase):
         self.assertEqual(len(xs), 2)
         self.assertTrue(20 < xs[0] < 34 and 66 < xs[1] < 80, xs)                          # слева около четверти, справа около трёх четвертей
 
-    def test_login_and_password_cards_start_with_the_school_picture(self):
+    def test_login_card_starts_with_the_school_picture(self):
         page = self.open(tab="hw")
         html = page.evaluate("() => lockCard()")
         self.assertIn('class="card setup"><svg class="hero-art"', html)
-        self.assertIn("hero-art", page.evaluate("() => settingsView()"))
 
     def test_homework_day_picker_has_the_days_picture(self):
         page = self.open(tab="hw")
@@ -116,6 +115,7 @@ class NothingSticksOutTests(MarksUiBase):
             page.wait_for_selector(".settings")
             page.wait_for_timeout(500)
             self.assertEqual(self.overflowing(page, w), [], f"настройки при ширине {w}")
+            page.click("[data-settings-close]")
             page.click('nav.tabs button[data-tab="marks"]')
             page.wait_for_selector(".scard")
             page.click(".scard")
@@ -196,7 +196,7 @@ class MotionTests(MarksUiBase):
         icon = page.locator('nav.tabs [data-tab="plan"] .e')
         self.assertEqual(icon.evaluate("e => getComputedStyle(e).transform"), "none")
         page.click('nav.tabs button[data-tab="plan"]')
-        page.wait_for_function("getComputedStyle(document.querySelector('nav.tabs .on .e')).transform === 'matrix(1, 0, 0, 1, 0, -4)'")
+        page.wait_for_function("getComputedStyle(document.querySelector('nav.tabs .on .e')).transform === 'matrix(1, 0, 0, 1, 0, -8)'")
 
     def test_numbers_count_up_on_the_subject_screen_too(self):
         page = self.open(tab="marks")

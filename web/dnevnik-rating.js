@@ -216,26 +216,43 @@ function backScreen() {
 function popScreens(depth) {
   if (screens.length <= depth) return;
   const el = $("#screen");
-  if (el.innerHTML && screens.at(-1)?.t !== "file") {                        // не создаём вторую копию просмотрщика файла
+  const picker = screens.at(-1)?.t === "gradePicker" ? screens.at(-1) : null;
+  if (el.innerHTML && !["file", "gradePicker"].includes(screens.at(-1)?.t)) {
     const g = el.cloneNode(true); g.removeAttribute("id"); g.classList.remove("push"); g.classList.add("scr-ghost"); g.inert = true; g.setAttribute("aria-hidden", "true");
     document.body.appendChild(g); g.scrollTop = el.scrollTop;
     setTimeout(() => g.remove(), 300);
   }
   while (screens.length > depth) releaseDocument(screens.pop());
   renderScreen();
+  if (picker) $(`[data-grade-picker="${picker.kind}"]`)?.focus({ preventScroll: true });
 }
 function clearScreens() {
   screens.forEach(releaseDocument);
   screens = [];
 }
 try { if (history.state?.scr || history.state?.m || history.state?.profileSettings) history.replaceState({}, ""); } catch {}
-let profileSettingsInHistory = false;
+let profileSettingsInHistory = false, profileScroll = 0, afterSettings = null;
+function closeSettings(destination) {
+  if (profileSettingsInHistory && history.state?.profileSettings) {
+    afterSettings = destination || null;
+    history.back();
+  } else {
+    showSettings = false;
+    if (destination) destination();
+    render();
+    window.scrollTo(0, tab === "profile" ? profileScroll : 0);
+  }
+}
 window.addEventListener("popstate", () => {
   const st = history.state || {};
   if (!locked && tab === "profile" && (profileSettingsInHistory || st.profileSettings)) {
     profileSettingsInHistory = !!st.profileSettings;
     showSettings = profileSettingsInHistory;
+    const destination = afterSettings;
+    afterSettings = null;
+    if (!showSettings && destination) destination();
     render();
+    window.scrollTo(0, !showSettings && tab === "profile" ? profileScroll : 0);
   }
   if (markKey && !st.m) { markKey = null; showMarkModal(); }               // «назад» на телефоне закрывает карточку оценки
   popScreens(st.scr || 0);
@@ -244,11 +261,14 @@ const scrTop = (title, sub = "") => `<div class="scr-top"><button class="scr-bac
 function renderScreen(anim = "", refresh = false) {
   const el = $("#screen"), sc = screens[screens.length - 1];
   document.body.classList.toggle("has-screen", !!sc);
+  const pickerOpen = sc?.t === "gradePicker";
+  $("#main").inert = pickerOpen;
+  $("nav.tabs").inert = pickerOpen;
   if (!sc || !data) { el.innerHTML = ""; el.className = ""; delete el.dataset.sig; return; }
   const top = el.scrollTop, same = el.dataset.sig === JSON.stringify(sc);
   if (same && sc.t === "file" && !refresh) return;
   const parts = { rating: ratingScreen, board: boardScreen, subject: subjectScreen, lesson: lessonScreen, photo: photoScreen,
-    file: documentScreen, cls: clsScreen, profile: profileScreen }[sc.t](sc);
+    file: documentScreen, cls: clsScreen, profile: profileScreen, gradePicker: gradePickerScreen }[sc.t](sc);
   el.className = `scr scr-${sc.t} ${parts.theme || ""} ${anim}`;
   el.innerHTML = parts.html;
   el.dataset.sig = JSON.stringify(sc);

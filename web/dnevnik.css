@@ -841,7 +841,6 @@
   @keyframes flap { 50% { transform: translateY(-2px) scaleY(.8); } } @keyframes glow { 50% { transform: scale(1.06); opacity: .92; } }
   @keyframes ripple { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.5); opacity: 0; } } @keyframes flutter { to { transform: scaleX(.7) skewY(6deg); } }
   .setup { overflow: hidden; } .setup > .hero-art { display: block; width: calc(100% + 36px); max-width: none; margin: -20px -18px 10px; height: 132px; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
-  .set-hero { margin: 10px 0 0; border-radius: 22px; overflow: hidden; height: 112px; box-shadow: var(--shadow); border: 1px solid var(--hairline); background: var(--card); } .set-hero .hero-art { display: block; width: 100%; height: 100%; }
   .nav { position: relative; overflow: hidden; } .nav > :not(.scene) { position: relative; z-index: 1; }
   .nav > .scene { width: auto; height: 100%; max-width: 58%; opacity: .5; -webkit-mask-image: linear-gradient(to left, #000 25%, transparent 80%); mask-image: linear-gradient(to left, #000 25%, transparent 80%); }
   .nav button:not(.ttl) { background: color-mix(in srgb, var(--brand-soft) 78%, var(--card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 16%, transparent) inset, 0 4px 10px -4px rgba(40,60,160,.25); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -858,21 +857,31 @@
   .android-screen, .scr, .markmodal { font-family: "Дневник Roboto", Roboto, sans-serif; }
   .initializing > header, .initializing nav.tabs { visibility: hidden; }
   .android-screen {
-    --android-gradient: linear-gradient(148deg, #3463d8, #7899f2 79%, #a4b9f4);
-    --android-panel: #e9f0f4;
-    --android-muted: #91a5bf;
+    --android-gradient: linear-gradient(148deg, #3567e0, #86a4f5 79%, #a4b9f4);
+    --android-context: linear-gradient(125deg, #3567e0, #4d79e7);
+    --android-panel: #ebf1f6;
+    --android-muted: #90a4be;
+    --android-schedule: #f2f3f4;
     --android-lesson-strip: #e4effd;
     padding-bottom: calc(56px + var(--tabs-safe-area));
   }
   :root[data-theme="dark"] .android-screen {
-    --android-gradient: linear-gradient(148deg, #203e80, #405f9a);
-    --android-panel: #191f29;
+    --android-gradient: linear-gradient(148deg, #191d72, #3349a4);
+    --android-context: linear-gradient(125deg, #191d72, #212a82);
+    --android-panel: #171717;
+    --android-schedule: #0d0e0f;
+    --android-tab-surface: #3d4043;
+    --android-tab-muted: #b1b3b4;
     --android-lesson-strip: #253751;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) .android-screen {
-      --android-gradient: linear-gradient(148deg, #203e80, #405f9a);
-      --android-panel: #191f29;
+      --android-gradient: linear-gradient(148deg, #191d72, #3349a4);
+      --android-context: linear-gradient(125deg, #191d72, #212a82);
+      --android-panel: #171717;
+      --android-schedule: #0d0e0f;
+      --android-tab-surface: #3d4043;
+      --android-tab-muted: #b1b3b4;
       --android-lesson-strip: #253751;
     }
   }
@@ -886,26 +895,32 @@
   .android-grades #main, .android-profile #main { max-width: none; padding: 0; color: var(--original-text); }
   .android-grades, .android-profile { min-height: var(--app-viewport-height); background: var(--android-panel); }
   .android-screen #main > .ver { display: none; }
+  .android-screen nav.tabs { background: var(--android-tab-surface, var(--original-surface)); }
   .android-screen nav.tabs button {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 5px; padding: 0 2px; min-height: 56px; font-size: var(--text-caption); font-weight: 700;
+    position: relative; display: flex; align-items: center; justify-content: center;
+    padding: 0 2px; min-height: 56px; color: var(--android-tab-muted, var(--original-muted));
+    font-size: var(--text-caption); font-weight: 700;
   }
-  .android-screen nav.tabs button .e { width: 26px; height: 26px; }
+  .android-screen nav.tabs button.on { color: #007aff; }
+  .android-screen nav.tabs button .e { flex: none; width: 24px; height: 24px; }
+  .android-screen nav.tabs button.on .e { transform: translateY(-8px); }
+  .android-screen nav.tabs button.on .tab-label { position: absolute; inset: 33px 2px auto; }
   .android-screen nav.tabs button:not(.on) .tab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .android-screen nav.tabs .tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .student-context { padding: calc(12px + env(safe-area-inset-top)) 16px 4px; }
+  .student-context { padding: calc(10px + env(safe-area-inset-top)) 16px 2px; }
   .student-context .important-person {
-    width: min(45%, 215px); min-width: 132px; min-height: 44px; padding: 4px 8px;
-    color: var(--original-text); background: var(--original-surface); border-radius: 8px;
+    width: fit-content; max-width: min(100%, 290px); min-height: 48px; padding: 4px 8px;
+    color: var(--original-text); background: var(--original-surface); border-radius: 8px; line-height: 1.15;
   }
   .student-context .important-initial { width: 28px; height: 28px; background: #e5edfc; }
   .important-screen .student-context {
-    position: sticky; top: 0; z-index: 4; background: linear-gradient(125deg,#3463d8,#507bdf);
+    position: sticky; top: 0; z-index: 4; background: var(--android-context);
   }
   .student-context .important-person > div { min-width: 0; }
   .student-context b, .student-context small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .student-context small { color: var(--android-muted); font-size: var(--text-caption); }
+  .student-context b { font-size: 18px; }
+  .student-context small { color: var(--android-muted); font-size: var(--text-caption); margin-top: 2px; }
   .important-screen #main, .android-grades #main:has(.grades-body), #main:has(.schedule-feed) {
     background: var(--android-gradient);
   }
@@ -940,7 +955,7 @@
   .important-marks .rtile2:first-child { background: var(--original-surface); color: var(--original-text); }
   .important-marks .rtile2 small { color: inherit; letter-spacing: 0; font-size: 10px; text-transform: none; }
   .important-marks .rtile2 .mark { width: 36px; height: 36px; margin-bottom: 5px; border-radius: 6px; font-size: var(--text-title); box-shadow: none; }
-  .important-schedule { margin-top: 12px; border-radius: 20px 20px 0 0; background: var(--android-panel); }
+  .important-schedule { margin-top: 12px; border-radius: 20px 20px 0 0; background: var(--android-schedule); }
   .important-schedule-head { display: flex; align-items: center; min-height: 64px; padding: 0 20px; }
   .important-schedule-head h2 { flex: 1; margin: 0; font-size: var(--text-title); }
   .important-schedule-head button { width: 48px; height: 48px; border: 0; border-radius: 24px; color: var(--original-blue); background: transparent; font-size: 30px; }
@@ -968,7 +983,7 @@
     content: attr(data-week); position: absolute; inset: -50px 5px auto; text-align: center;
     font-size: 21px; font-weight: 700; color: #fff; pointer-events: none;
   }
-  .daybook-context { padding: 0 0 4px; background: none; }
+  .daybook-context { padding: 0; background: none; }
   .schedule-date, .important-day .schedule-date {
     margin: 0 12px 1px; padding-right: min(29%, 105px); color: var(--original-text); font-size: var(--text-title); font-weight: 700;
   }
@@ -999,15 +1014,44 @@
   }
   .daybook-filter { margin: 4px auto; background: var(--original-surface); }
 
-  .grade-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 16px 16px; align-items: stretch; }
-  .grade-controls select, .grade-controls button {
-    min-width: 0; max-width: 100%; min-height: 34px; padding: 2px 7px; color: var(--original-text);
-    border-radius: 8px; border: 0; background: var(--original-surface); font: inherit; font-size: 14px;
+  .grade-controls {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    padding: 12px 16px 16px; align-items: stretch;
   }
-  .grade-controls .grade-year select {
-    padding-left: 25px; background: var(--original-surface) url("dnevnik-grade-calendar.svg") 6px center / 15px no-repeat;
+  .grade-controls button {
+    display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0;
+    min-height: 42px; padding: 4px; border-radius: 10px; border: 0; background: #3651a5b3;
+    color: #fff; font-size: var(--text-main); line-height: 1.15; overflow-wrap: anywhere;
   }
-  .grade-controls button { background: #3651a5b3; color: #fff; }
+  .grade-controls button[data-grade-picker="year"], .grade-controls button[aria-pressed="true"] {
+    background: var(--original-surface); color: var(--original-text);
+  }
+  .grade-controls button:disabled { opacity: .6; }
+  .grade-controls .native-icon { flex: none; }
+  .scr.scr-gradePicker {
+    display: grid; align-items: end; padding: 0; background: #0006; color: var(--original-text); overflow: hidden;
+  }
+  .scr.scr-gradePicker.push { animation: none; }
+  .grade-sheet-backdrop {
+    position: absolute; inset: 0; border: 0; max-width: none; background: transparent;
+  }
+  .grade-sheet {
+    position: relative; width: min(100%, 560px); max-height: 90%; overflow: auto;
+    border-radius: 20px 20px 0 0; padding: 20px 0 calc(16px + env(safe-area-inset-bottom));
+    background: var(--original-surface); animation: gradeSheetIn .24s var(--ease);
+  }
+  @keyframes gradeSheetIn { from { transform: translateY(100%); } to { transform: none; } }
+  .grade-sheet h2 { margin: 0 16px 8px; text-align: center; font-size: var(--text-title); }
+  .grade-sheet button {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 49px;
+    padding: 8px 16px; border: 0; border-bottom: 1px solid var(--android-panel);
+    color: var(--original-text); background: transparent; text-align: left;
+  }
+  .grade-sheet button[aria-pressed="true"] { color: var(--original-blue); font-weight: 700; }
+  .grade-sheet button.grade-sheet-confirm {
+    width: calc(100% - 32px); margin: 16px 16px 0; justify-content: center;
+    border: 0; border-radius: 12px; background: #007aff; color: #fff; font-weight: 700;
+  }
   .grades-body { border-radius: 16px 16px 0 0; background: var(--android-panel); padding: 16px min(5.2vw, 22px); }
   .grades-body .plq { min-height: 57px; background: linear-gradient(#0754bd, #060943 52%); border-radius: 12px; box-shadow: none; }
   .grades-body .plq b { font-size: 15px; font-weight: 400; }
@@ -1032,57 +1076,62 @@
     width: 98px; height: 98px; border-radius: 50%; display: grid; place-items: center;
     background: #dbe8f9; color: #325db3; font-size: 40px; font-weight: 700;
   }
-  .profile-hero h2 { display: block; margin: 13px 0 0; font-size: var(--text-profile); }
+  .profile-hero h2 { display: block; margin: 13px 0 0; font-size: var(--text-profile); line-height: 1.2; }
   .profile-hero p { margin: 7px 0 0; color: #f0f5ff; font-weight: 700; }
   .profile-group + .profile-group { margin-top: 20px; }
   a.profile-row { text-decoration: none; }
-  .profile-group { background: var(--original-surface); border-radius: 16px; overflow: hidden; }
+  .profile-group { background: var(--original-surface); overflow: hidden; }
   .profile-row {
-    display: flex; align-items: center; gap: 18px; width: 100%; min-height: 49px; padding: 0 16px;
+    display: flex; align-items: center; gap: 16px; width: 100%; min-height: 49px; padding: 0 16px;
     border: 0; background: transparent; color: var(--original-text); text-align: left; font: inherit; font-size: 17px;
   }
   .profile-row span { flex: 1; align-self: stretch; display: flex; align-items: center; }
   .profile-row:not(:last-child) span { border-bottom: 1px solid #91a5bf44; }
-  .profile-icon { width: 22px; height: 22px; flex: none; background: #91a5bf; mask: var(--profile-icon) center / contain no-repeat; }
+  .profile-icon { width: 24px; height: 24px; flex: none; background: var(--android-muted); mask: var(--profile-icon) center / contain no-repeat; }
   .profile-icon.bell { --profile-icon: url("dnevnik-profile-bell.svg"); }
   .profile-icon.person { --profile-icon: url("dnevnik-profile-person.svg"); }
   .profile-icon.theme { --profile-icon: url("dnevnik-profile-theme.svg"); }
   .profile-icon.help { --profile-icon: url("dnevnik-profile-help.svg"); }
   .profile-icon.policy { --profile-icon: url("dnevnik-profile-policy.svg"); }
-  .android-settings { background: var(--android-panel); }
+  .android-settings { background: var(--android-panel); color: var(--original-text); padding-bottom: env(safe-area-inset-bottom); }
   .android-settings .set-card { background: var(--original-surface); border-radius: 16px; box-shadow: none; }
-  .android-settings .set-hero, .android-settings > header { display: none; }
-  .android-settings #main { padding-top: 0; }
+  .android-settings > header, .android-settings nav.tabs { display: none; }
+  .android-settings #main { width: 100%; max-width: none; padding: 0; }
+  .android-settings .settings { max-width: none; }
+  .android-settings .settings > .set-card, .android-settings .settings > #notifications { margin-inline: 16px; }
   .settings-native-header {
-    display: flex; align-items: center; gap: 8px; min-height: 64px;
-    background: var(--original-surface); padding-top: env(safe-area-inset-top);
+    position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 8px; min-height: 64px;
+    background: var(--original-surface); padding: env(safe-area-inset-top) 16px 0 0;
   }
-  .settings-native-header h1 { margin: 0; font-size: clamp(17px, 5vw, 21px); }
+  .settings-native-header h1 { margin: 0; font-size: var(--text-title); line-height: 1.2; letter-spacing: 0; }
   .settings-native-header .back {
-    color: var(--android-muted); border: 0; background: none; box-shadow: none; font-size: 24px; padding: 0 12px;
+    flex: none; width: 48px; justify-content: center; margin-left: 0;
+    color: var(--android-muted); border: 0; background: none; box-shadow: none; padding: 0;
   }
-  .native-rating-switch { margin-top: 20px; }
-  .native-rating-switch .setrow { padding: 10px 0; }
+  .native-rating-switch { margin-top: 20px; background: var(--original-surface); }
+  .native-rating-switch .setrow { min-height: 48px; padding: 8px 16px; }
   .native-rating-switch .lbl { font-weight: 400; }
   .native-rating-switch .sw { width: 52px; min-width: 52px; height: 32px; }
   .native-rating-switch .sw::after { top: 4px; left: 4px; width: 24px; height: 24px; box-shadow: none; }
   .native-rating-switch .sw[aria-checked="true"] { background: #81baff; }
   .native-rating-switch .sw[aria-checked="true"]::after { transform: translateX(20px); background: #007aff; }
-  .settings-theme-heading { color: var(--android-muted); font-size: 17px; margin: 18px 0 9px; }
+  .settings-theme-heading { color: var(--android-muted); font-size: 16px; margin: 16px 16px 12px; }
   .native-themes {
-    display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 8px; padding: 12px;
-    border-radius: 16px; background: var(--original-surface); margin-bottom: 16px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+    gap: 8px; padding: 8px 16px 10px; background: var(--original-surface); margin-bottom: 16px;
   }
   .native-theme {
-    display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0;
-    gap: 8px; padding: 10px 6px; min-height: 104px; border-radius: 18px; border: 1px solid transparent;
-    font: inherit; color: var(--original-text); background: var(--original-gray); text-align: center;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center; min-width: 0;
+    gap: 8px; padding: 12px 4px; min-height: 108px; border-radius: 16px; border: 1px solid transparent;
+    font: inherit; font-size: var(--text-body); line-height: 1.2; color: var(--original-text);
+    background: var(--android-schedule); text-align: center; overflow-wrap: anywhere;
   }
+  .native-theme[data-val="auto"] { justify-content: end; padding-inline: 8px; }
   .native-theme[aria-pressed="true"] { border-color: #91a5bf77; background: var(--original-surface); }
-  .native-theme i { width: 48px; height: 48px; background: center / contain no-repeat; }
+  .native-theme i { width: min(100%, 48px); height: 48px; background: center / contain no-repeat; }
   .native-theme i.light { background-image: url("dnevnik-theme-light.png"); }
   .native-theme i.dark { background-image: url("dnevnik-theme-dark.png"); }
-  .native-theme small { max-width: 105px; }
+  .native-theme small { max-width: 120px; color: var(--original-muted); }
 
   .android-screen .scr .scr-top { padding-block-start: env(safe-area-inset-top); min-height: 56px; }
   .android-screen .scr .scr-back { background: transparent; box-shadow: none; }
@@ -1225,7 +1274,7 @@
   @media (min-width: 1024px) {
     body.android-screen #main, body.important-screen #main { width: 100%; max-width: none; }
     .android-screen .head-in { max-width: none; }
-    .android-screen .settings { max-width: none; padding-inline: clamp(20px, 3vw, 48px); }
+    .android-screen:not(.android-settings) .settings { max-width: none; padding-inline: clamp(20px, 3vw, 48px); }
     .important-screen .student-context, .important-hero, .important-marks .strip-h,
     .important-schedule-head { padding-inline: clamp(20px, 3vw, 48px); }
     .important-marks .strip-h { margin-inline: 0; }
