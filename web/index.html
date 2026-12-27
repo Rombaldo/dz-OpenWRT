@@ -1227,11 +1227,13 @@ try { const s = JSON.parse(localStorage.getItem("settings") || "{}");
     width: 100%; height: 100%; display: block; border-radius: 50%; overflow: hidden;
     background: url("dnevnik-native-avatar.png") center / cover no-repeat;
   }
-  .rating-check { margin: 8px 4px; color: var(--android-muted); font-size: 13px; }
+  .important-rating .rating-check { padding: 3px 6px 1px; font-size: 12px; line-height: 1.25; opacity: .85; }
+  .rating-check time { white-space: nowrap; }
+  .rating-detail-check { display: block; margin: 4px 2px 8px; }
   .rating-saved-date { display: block; font-size: 11px; font-weight: 400; line-height: 1.15; opacity: .85; }
   .important-rating .rating-saved-summary {
-    display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline;
-    padding: 8px 6px 6px; border-top: 1px solid #fff4; font-size: 12px;
+    display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: baseline;
+    padding: 4px 6px 1px; border-top: 1px solid #fff4; font-size: 12px;
   }
   .important-rating .rating-saved-summary b { margin-inline-end: 4px; }
   .important-rating .rating-saved-summary .rating-saved-date { display: inline; }
@@ -2174,6 +2176,7 @@ function viewImportant() {
     [classPlace, "В классе"], [parallelPlace, "В параллели"]
   ].filter(([entry]) => entry?.date).map(([entry, label]) =>
     `<span><b>${label} ${entry.place}</b>${savedPlaceDate(entry)}</span>`).join("")}</span>` : "";
+  const ratingNote = showRating ? ratingCheckNote() : "";
   const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
   const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
   if (!days.some((day) => day.date === importantDate)) importantDate = days.find((day) => day.date >= today)?.date ?? days[days.length - 1]?.date;
@@ -2182,8 +2185,7 @@ function viewImportant() {
     <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
     ${dayScheduleCard(day, today, mins, done)}</section>`).join("");
   return [`${studentContext()}<section class="important-hero" aria-label="Важное">
-    ${ratingRows || savedSummary ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}${savedSummary}</button>` : ""}
-    ${showRating ? ratingCheckNote() : ""}</section>
+    ${ratingRows || savedSummary || ratingNote ? `<button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}${savedSummary}${ratingNote}</button>` : ""}</section>
     ${recent ? `<section class="important-marks">${recent}</section>` : ""}
     <section class="important-schedule" aria-label="Расписание"><div class="important-schedule-head"><h2>Расписание</h2>${cards ? `
       <button type="button" data-important-step="-1" aria-label="Предыдущий день">${nativeIcon("prev")}</button>
@@ -2286,19 +2288,18 @@ function ratingData() {
   return rating?.stale ? { period: rating.period, history: rating.history, stale: true } : rating || null;
 }
 const ratingCheckLabels = {
-  available: "Есть актуальные места.",
-  unavailable: "Дневник.ру не вернул свежие места.",
-  error: "Не удалось обновить рейтинг.",
+  unavailable: "Свежих мест нет",
+  error: "Рейтинг не обновился",
 };
-const ratingCheckTime = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const ratingCheckTime = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function ratingCheckNote(className = "rating-check") {
   const check = data?.ratingCheck;
+  if (check?.result === "available") return "";
+  const message = ratingCheckLabels[check?.result] || (ratingData()?.stale ? ratingCheckLabels.error : "");
+  if (!message) return "";
   const date = new Date(check?.checkedAt ?? NaN);
-  const message = ratingCheckLabels[check?.result];
-  if (!message || Number.isNaN(date.getTime())) {
-    return ratingData()?.stale ? `<p class="${className}">Не удалось обновить рейтинг.</p>` : "";
-  }
-  return `<p class="${className}">Проверка рейтинга <time datetime="${esc(check.checkedAt)}">${esc(ratingCheckTime.format(date))}</time>. ${message}</p>`;
+  const time = Number.isNaN(date.getTime()) ? "" : ` · <time datetime="${esc(check.checkedAt)}">${esc(ratingCheckTime.format(date))}</time>`;
+  return `<span class="${className}">${message}${time}</span>`;
 }
 const ratingFor = (name) => (ratingData()?.subjects || []).find((x) => x.name === name) || null;
 const fmtChange = (c) => String(c || "").replace(/^([+-])/, "$1 ");
@@ -2531,7 +2532,7 @@ function ratingScreen(sc) {
   if (view === "cls") return { html: h + classesView(), theme: "blue" };
   h += ratingPlaques(true);
   h += sparkChart();
-  h += ratingCheckNote("scr-note");
+  h += ratingCheckNote("scr-note rating-check rating-detail-check");
   const mini = (mode) => {
     const rows = r?.[mode === "class" ? "classPreview" : "parallelPreview"] || around(listFor(board, mode));
     return boardRows(rows, mode, (myRow(rows) || me)?.[R_C], classes);
