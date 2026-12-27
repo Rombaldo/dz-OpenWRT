@@ -658,6 +658,13 @@ class UiSmokeTests(unittest.TestCase):
         self.assertIn("1 тр", text)
         self.assertIn("без пропусков", text)
         page.click('[data-mview="now"]')
+        self.assertIn("3 триместр", page.locator('[data-grade-picker="period"]').inner_text())
+        self.assertIn("Посещаемость (3 тр)", page.inner_text("#main"))
+        page.locator('[data-grade-picker="year"]').click()
+        picker = page.get_by_role("dialog")
+        picker.get_by_role("button", name="2026/2027", exact=True).click()
+        picker.get_by_role("button", name="Выбрать").click()
+        picker.wait_for(state="hidden")
         self.assertIn("Посещаемость (1 тр)", page.inner_text("#main"))
         self.assertEqual(errors, [])
 
