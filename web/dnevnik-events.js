@@ -119,7 +119,9 @@ document.addEventListener("click", (e) => {
   const profileSection = e.target.closest("[data-profile-section]");
   if (profileSection) {
     const kind = profileSection.dataset.profileSection;
-    openScreen({ t: "profile", kind });
+    const screen = { t: "profile", kind };
+    openScreen(screen);
+    if (kind === "class" && !window.__DATA__) void loadClassRoster(screen);
     if (kind === "notifications" && !pushState.loaded && !pushState.loading) loadPush();
     return;
   }

@@ -16,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from html import unescape
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -300,6 +301,41 @@ def parse_student(html, ids):
         student["classGroupId"] = groups[0]["groupId"]
     student["profileName"] = " ".join(filter(None, (student["name"], clean(main.get("lastName")))))
     return student, groups
+
+
+def parse_class_roster(html):
+    """Строки учеников из таблицы состава класса на школьной странице."""
+    table = re.search(r'<table\b[^>]*\bclass=["\']people\s+grid["\'][^>]*>(.*?)</table>', html, re.I | re.S)
+    if not table:
+        return []
+    students = []
+    for cell in re.findall(r'<td\b[^>]*\bclass=["\']tdName["\'][^>]*>(.*?)</td>', table[1], re.I | re.S):
+        link = re.search(r'<a\b[^>]*>(.*?)</a>', cell, re.I | re.S)
+        name = clean(unescape(re.sub(r"<[^>]*>", "", link[1]))) if link else ""
+        if not name:
+            continue
+        member = {"name": name}
+        age = re.search(r"<p>\s*([0-9]{1,2})\s*</p>", cell, re.I)
+        if age and int(age[1]) > 0:
+            member["age"] = int(age[1])
+        students.append(member)
+    return students
+
+
+def fetch_class_roster(client, group):
+    if not re.fullmatch(r"[0-9]{1,20}", group):
+        return []
+    url = f"https://schools.dnevnik.ru/v2/class?class={group}&view=customachievements"
+    return parse_class_roster(client.fetch_html(url))
+
+
+def class_roster(data_dir):
+    data_dir = Path(data_dir)
+    student = read_json(data_dir / "student.json", {}) or {}
+    cached = read_json(data_dir / "class-roster.json", {}) or {}
+    group = student.get("classGroupId")
+    members = cached.get("members") if group and cached.get("group") == group else None
+    return {"members": members or []}
 
 
 def parse_final(data, group):
@@ -871,7 +907,7 @@ def fetch_teachers(client, ids, history, old=None, now=None):
 
 # ---------------------------------------------------------------- выход из аккаунта
 LOGOUT_FILES = ["session.json", "credentials.json", "ids.json", "history.json", "student.json", "years.json", "teachers.json", "rating.json", "marks.json", "rating-history.json",
-                "rating-check.json", "login-state.json", "homework.json"]
+                "rating-check.json", "login-state.json", "homework.json", "class-roster.json"]
 BACKUP_KEEP = 24 * 3600        # после выхода прежний вход можно вернуть в течение суток
 LOGOUT_MIN_WAIT = 2            # второе подтверждение раньше, чем через 2 секунды, не принимается
 LOGOUT_MAX_WAIT = 120          # и позже, чем через 2 минуты, тоже
@@ -1327,6 +1363,19 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
             pass
         except Exception:
             pass
+    roster_path = data_dir / "class-roster.json"
+    group = (student or {}).get("classGroupId")
+    if base == BASE and group:
+        cached = read_json(roster_path, {}) or {}
+        if cached.get("group") != group or time.time() - cached.get("checkedAt", 0) >= INFO_EVERY_HOURS * 3600:
+            try:
+                members = fetch_class_roster(Client(jar, timeout=10), group)
+            except Exception:
+                members = []
+            if not members and cached.get("group") == group:
+                members = cached.get("members") or []
+            write_private(roster_path, json.dumps({"group": group, "checkedAt": int(time.time()),
+                                                   "members": members}, ensure_ascii=False))
     # учителя по предметам: нужные запрашиваем по одному уроку, найденные хранятся неделю
     try:
         ids = read_json(ids_path, None)

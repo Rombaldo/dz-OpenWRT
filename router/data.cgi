@@ -34,6 +34,13 @@ if query.get("homework") == ["1"]:
     body = json.dumps(result, ensure_ascii=False).encode("utf-8")
 elif method not in ("GET", "HEAD") or (preview and method != "GET"):
     code, body = 405, b'{"ok": false}'
+elif query.get("class") == ["1"]:
+    if not auth.authed(DATA, os.environ.get("HTTP_COOKIE")):
+        code, result = auth.locked_reply()
+    else:
+        import core
+        code, result = 200, core.class_roster(DATA)
+    body = json.dumps(result, ensure_ascii=False).encode("utf-8")
 else:
     code, body = auth.private_page(DATA, OUT_FILE, os.environ.get("HTTP_COOKIE"))
     if code == 200 and preview:

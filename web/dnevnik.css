@@ -919,7 +919,16 @@
   .important-class {
     display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border-radius: 8px;
     background: var(--original-surface); color: var(--original-blue); font-weight: 700;
-    text-decoration: none; overflow-wrap: anywhere;
+    border: 0; overflow-wrap: anywhere;
+  }
+  .class-roster { list-style: none; padding-block: 0; }
+  .class-roster li { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
+  .class-roster li + li { border-top: 1px solid var(--line); }
+  .class-roster li div { min-width: 0; overflow-wrap: anywhere; }
+  .class-roster small { display: block; color: var(--android-muted); margin-top: 2px; }
+  .class-initial {
+    display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 50%;
+    background: var(--android-context); color: #fff; font-weight: 700;
   }
   .student-context .important-person > div { min-width: 0; }
   .student-context b, .student-context small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

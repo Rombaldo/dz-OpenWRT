@@ -48,12 +48,43 @@ function studentContext(withClass = false) {
   const name = data?.student?.name || config.name || "Дневник";
   const school = data?.student?.school;
   const group = data?.student?.classGroupId;
-  const classLink = withClass && /^\d{1,20}$/.test(group || "") ?
-    `<a class="important-class" href="https://schools.dnevnik.ru/v2/class?class=${esc(group)}" target="_blank" rel="noopener noreferrer">Мой класс</a>` : "";
+  const classButton = withClass && /^\d{1,20}$/.test(group || "") ?
+    '<button type="button" class="important-class" data-profile-section="class">Мой класс</button>' : "";
   return `<div class="student-context"><div class="important-person">
     ${studentAvatar("important-initial")}
     <div><b>${esc(name)}</b>${school ? `<small>${esc(school)}</small>` : ""}</div>
-  </div>${classLink}</div>`;
+  </div>${classButton}</div>`;
+}
+
+const rosterByScreen = new WeakMap();
+const ageWord = new Intl.PluralRules("ru");
+const ageUnits = { one: "год", few: "года", many: "лет", other: "лет" };
+
+async function loadClassRoster(screen) {
+  let members = [];
+  try {
+    const response = await fetch("cgi-bin/data?class=1", { cache: "no-store" });
+    if (response.ok) {
+      const body = await response.json();
+      if (Array.isArray(body.members)) members = body.members;
+    }
+  } catch {}
+  rosterByScreen.set(screen, members);
+  if (screens.at(-1) === screen) renderScreen();
+}
+
+function classRosterScreen(screen) {
+  const members = rosterByScreen.get(screen);
+  const notice = window.__DATA__ ? "Список доступен в онлайн-версии дневника." :
+    members ? "Список класса пока недоступен." : "Загружаем список класса…";
+  const rows = members?.map(({ name, age }) => {
+    const initial = name.trim().slice(0, 1);
+    return `<li><span class="class-initial" aria-hidden="true">${esc(initial)}</span><div><b>${esc(name)}</b>
+      ${Number.isInteger(age) ? `<small>${age} ${ageUnits[ageWord.select(age)]}</small>` : ""}</div></li>`;
+  }).join("");
+  return { html: scrTop("Мой класс", data?.student?.class || "") +
+    (rows ? `<ul class="set-card class-roster">${rows}</ul>` :
+      `<div class="set-card" role="status">${notice}</div>`), theme: "profile-sub" };
 }
 
 function dayScheduleCard(day, today, mins, done, daybook = false) {
@@ -289,11 +320,14 @@ function viewProfile() {
     </div></div>`, ""];
 }
 
-function profileScreen({ kind }) {
+function profileScreen(screen) {
+  const { kind } = screen;
   const openApp = `<a class="setbtn main" href="${officialProfile}">Открыть Дневник.ру</a>`;
   const person = data?.student?.profileName || data?.student?.name || config.name || "Мой дневник";
   const page = (title, body) => ({ html: scrTop(title) + body, theme: "profile-sub" });
   switch (kind) {
+    case "class":
+      return classRosterScreen(screen);
     case "notifications":
       return page("Уведомления", `<div class="profile-notifications">${notifyCard()}</div>`);
     case "accounts":

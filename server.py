@@ -231,6 +231,9 @@ class Handler(BaseHTTPRequestHandler):
             if params.get("homework") == ["1"]:
                 code, body = core.homework_request(directory) if directory is not None else (404, {"ok": False})
                 return self.send(code, json.dumps(body, ensure_ascii=False), MIME[".json"], {"Cache-Control": "no-store"})
+            if params.get("class") == ["1"]:
+                body = core.class_roster(directory) if directory is not None else {"members": []}
+                return self.send(200, json.dumps(body, ensure_ascii=False), MIME[".json"], {"Cache-Control": "no-store"})
             preview = params.get("preview")
             if preview:
                 import attachments

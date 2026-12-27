@@ -13,6 +13,30 @@ from unittest.mock import patch
 import core
 
 
+class ClassRosterTests(unittest.TestCase):
+    def test_reads_names_and_optional_ages_from_class_table(self):
+        html = """
+          <table><tr><td class="tdName"><a>Другой список</a><p>18</p></td></tr></table>
+          <table class="people grid"><tbody>
+            <tr><td class="tdName"><a class="u">Ученик &amp; Тест</a><p>13</p></td></tr>
+            <tr><td class="tdName"><a class="u">Ученица</a><p></p></td></tr>
+          </tbody></table>
+        """
+        self.assertEqual(core.parse_class_roster(html), [
+            {"name": "Ученик & Тест", "age": 13}, {"name": "Ученица"},
+        ])
+
+    def test_only_serves_roster_for_the_current_class(self):
+        with tempfile.TemporaryDirectory() as root:
+            data = Path(root)
+            (data / "student.json").write_text(json.dumps({"classGroupId": "11"}))
+            cache = data / "class-roster.json"
+            for group in ("11", "22"):
+                members = [{"name": "Ученица", "age": 11}]
+                cache.write_text(json.dumps({"group": group, "members": members}))
+                self.assertEqual(core.class_roster(data)["members"], members if group == "11" else [])
+
+
 # ---------------------------------------------------------------- разбор данных
 def raw_day(lessons, day=(2026, 11, 11)):
     ts = int(datetime(*day, tzinfo=timezone.utc).timestamp())

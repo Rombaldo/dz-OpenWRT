@@ -52,11 +52,8 @@ class RatingUiTests(MarksUiBase):
 
     def test_home_has_a_strip_of_latest_marks_with_short_labels(self):
         data = page_data()
-        data["student"]["classGroupId"] = "12345"
         page = self.open(data=data, tab="hw")
         page.locator('nav.tabs [data-tab="hw"]').click()
-        self.assertEqual(page.get_by_role("link", name="Мой класс").get_attribute("href"),
-                         "https://schools.dnevnik.ru/v2/class?class=12345")
         self.assertEqual(page.inner_text("#main h2.strip-h"), "Последние оценки")
         tiles = page.query_selector_all(".rstrip .rtile2")
         self.assertGreaterEqual(len(tiles), 5)
@@ -67,6 +64,25 @@ class RatingUiTests(MarksUiBase):
         tiles[0].click()
         page.wait_for_selector("#modal .markmodal")
         page.close()
+        self.assertEqual(self.errors, [])
+
+    def test_my_class_opens_inside_the_diary_and_shows_available_ages(self):
+        data = page_data()
+        data["student"]["classGroupId"] = "12345"
+        page = self.open(data=data, tab="hw")
+        page.locator('nav.tabs [data-tab="hw"]').click()
+        page.route("**/cgi-bin/data?class=1", lambda route: route.fulfill(json={"members": [
+            {"name": "Ученик <тест>", "age": 13}, {"name": "Ученица"},
+        ]}))
+        url = page.url
+        page.get_by_role("button", name="Мой класс").click()
+        roster = page.locator("#screen .class-roster")
+        roster.wait_for()
+        self.assertEqual(roster.locator("b").all_inner_texts(), ["Ученик <тест>", "Ученица"])
+        self.assertEqual(roster.locator("small").all_inner_texts(), ["13 лет"])
+        self.assertEqual(page.url, url)
+        page.locator("#screen [data-scr-back]").click()
+        roster.wait_for(state="hidden")
         self.assertEqual(self.errors, [])
 
     def test_important_uses_the_class_preview_and_distinct_animal_icons(self):
