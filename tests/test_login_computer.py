@@ -70,6 +70,15 @@ class RemoteTests(unittest.TestCase):
         self.assertLess(len(cmd), 30000)                 # предел длины команды в Windows 32 КБ
         self.assertTrue(cmd.startswith("python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))'"))
 
+    def test_portable_login_cannot_replace_the_saved_pupil(self):
+        self.assertEqual(self.run_remote({"session": SESS, "ids": IDS}).returncode, 0)
+        before = (self.data / "session.json").read_bytes()
+        cmd = lc.remote_command(str(self.data), False, same_student=True)
+        body = json.dumps({"session": [dict(SESS[0], value="another")], "ids": {"personId": "123", "schoolId": "456"}})
+        result = subprocess.run(["sh", "-c", cmd], input=body, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 4)
+        self.assertEqual((self.data / "session.json").read_bytes(), before)
+
     def test_malformed_input_and_large_payload_are_refused(self):
         for body in ("[", "[]", " " * (256 * 1024 + 1)):
             with self.subTest(length=len(body)):
@@ -172,6 +181,23 @@ class FilesTests(unittest.TestCase):
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "login_computer.py"), "--help"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertIn("--no-browser", r.stdout)
+
+    def test_portable_session_directory_is_removed_if_transmission_fails(self):
+        observed = []
+
+        def fake_login(args, directory):
+            (directory / "session.json").write_text("synthetic")
+            observed.append(directory)
+            return 255
+
+        with (
+            mock.patch.object(lc, "have_playwright", return_value=True),
+            mock.patch.object(lc, "ensure_chromium"),
+            mock.patch.object(lc, "complete_login", side_effect=fake_login),
+        ):
+            self.assertEqual(lc.main(["--temporary"]), 255)
+        self.assertEqual(len(observed), 1)
+        self.assertFalse(observed[0].exists())
 
 
 if __name__ == "__main__":

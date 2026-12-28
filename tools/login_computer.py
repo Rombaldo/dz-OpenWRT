@@ -19,6 +19,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -71,6 +72,9 @@ try:
     old = json.load(open(os.path.join(d, "ids.json")))
     if str(old.get("personId")) == str(ids["personId"]) and str(old.get("schoolId")) == str(ids["schoolId"]):
         ids = dict(old, **ids)
+    elif len(sys.argv) > 4 and sys.argv[4] == "same-student":
+        print("ОШИБКА: выполнен вход для другого ученика или школы. Прежний вход сохранён.")
+        sys.exit(4)
 except Exception:
     pass
 put("session.json", json.dumps(sess, ensure_ascii=False))
@@ -83,10 +87,11 @@ if sys.argv[3] == "sync" and os.path.exists("/root/dnevnik/router/sync.sh"):
 '''
 
 
-def remote_command(data_dir=DEFAULT_REMOTE_DATA, sync=True):
+def remote_command(data_dir=DEFAULT_REMOTE_DATA, sync=True, *, same_student=False):
     """Команда для роутера. Данные входа передаются отдельно через stdin SSH."""
     code = base64.b64encode(REMOTE_CODE.encode("utf-8")).decode()
-    return f"python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))' {code} {shlex.quote(data_dir)} {'sync' if sync else 'nosync'}"
+    check = " same-student" if same_student else ""
+    return f"python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))' {code} {shlex.quote(data_dir)} {'sync' if sync else 'nosync'}{check}"
 
 
 # ---------- подготовка окружения ----------
@@ -125,19 +130,19 @@ def ensure_chromium():
 
 
 # ---------- вход и передача ----------
-def read_bundle():
-    return {"session": json.loads(SESSION.read_text(encoding="utf-8")), "ids": json.loads(IDS.read_text(encoding="utf-8"))}
+def read_bundle(session_path, ids_path):
+    return {"session": json.loads(session_path.read_text(encoding="utf-8")),
+            "ids": json.loads(ids_path.read_text(encoding="utf-8"))}
 
 
-def send(bundle, router, user, identity, extra, data_dir, sync):
+def send(bundle, router, user, identity, extra, data_dir, sync, *, same_student=False):
     if not shutil.which("ssh"):
-        print("Не найдена программа ssh. В Windows 10/11 её включают так: Параметры → Приложения → Дополнительные компоненты →\n"
-              "Добавить компонент → «Клиент OpenSSH». Потом запустите команду снова: войти заново не придётся, вход уже сохранён\n"
-              f"в {SESSION}.")
+        print("Не найдена программа ssh. В Windows её включают в дополнительных компонентах как «Клиент OpenSSH».")
         return 2
-    cmd = ["ssh", "-T", "-o", "ConnectTimeout=15"] + (["-i", identity] if identity else []) + list(extra) + [f"{user}@{router}", remote_command(data_dir, sync)]
-    print(f"Передаю вход на роутер {router}. Если спросит «yes/no», напишите yes, потом введите пароль роутера "
-          "(при вводе символы не показываются).", flush=True)
+    remote = remote_command(data_dir, sync, same_student=same_student)
+    cmd = ["ssh", "-T", "-o", "ConnectTimeout=15"] + (["-i", identity] if identity else []) + list(extra) + [f"{user}@{router}", remote]
+    print(f"Передаю вход на роутер {router}. Если SSH запросит пароль роутера, введите его в терминале. "
+          "При первом подключении подтверждайте ключ сервера, только если его отпечаток проверен.", flush=True)
     payload = json.dumps(bundle, ensure_ascii=False).encode("utf-8")
     return subprocess.run(cmd, input=payload).returncode
 
@@ -161,6 +166,50 @@ def wait_for_diary(router, seconds=120):
     return False
 
 
+def complete_login(args, data_dir=None):
+    session_path, ids_path = (SESSION, IDS) if data_dir is None else (data_dir / "session.json", data_dir / "ids.json")
+    if not args.no_browser:
+        sys.path.insert(0, str(ROOT))
+        import fetcher
+        code = fetcher.login() if data_dir is None else fetcher.login(data_dir)
+        if code:
+            return code
+    if not session_path.exists() or not ids_path.exists():
+        print(f"Нет сохранённого входа ({session_path}). Запустите без ключа --no-browser.")
+        return 1
+    if args.no_send:
+        print(f"Вход сохранён в {session_path}. На роутер не передавался.")
+        return 0
+    rc = send(read_bundle(session_path, ids_path), args.router, args.user, args.identity, args.ssh_arg,
+              args.remote_data, args.remote_data == DEFAULT_REMOTE_DATA, same_student=data_dir is not None)
+    if rc != 0:
+        if data_dir is None:
+            print(f"Передать не получилось (код {rc}). Вход остался на этом компьютере: {session_path}. Проверьте адрес роутера и пароль и запустите\n"
+                  "команду снова с ключом --no-browser, входить через Госуслуги заново не нужно.")
+        else:
+            print(f"Не удалось передать вход (код {rc}). Проверьте доступ по SSH и повторите вход.")
+        return rc
+    if args.remote_data == DEFAULT_REMOTE_DATA:
+        if data_dir is not None:
+            # LuCI сравнивает время обновления с тем, которое было до запуска помощника.
+            print("Вход передан. Вернитесь в LuCI и дождитесь обновления дневника.")
+        else:
+            print("Жду, пока дневник загрузится (до 2 минут)…", flush=True)
+            done = wait_for_diary(args.router)
+            print("Готово: дневник загрузился." if done else
+                  "Вход передан. Страница закрыта паролем семьи, поэтому проверить загрузку отсюда нельзя: откройте http://dnevnik.lan и введите пароль."
+                  if done is None else
+                  "Вход передан. Если страница http://dnevnik.lan ещё пустая, подождите пару минут и нажмите «Обновить».")
+    if args.forget:
+        for path in (session_path, ids_path):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        print("Вход удалён с этого компьютера.")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Войти через Госуслуги на компьютере и передать вход на роутер")
     ap.add_argument("--router", default=DEFAULT_ROUTER, help=f"адрес роутера (по умолчанию {DEFAULT_ROUTER})")
@@ -171,7 +220,13 @@ def main(argv=None):
     ap.add_argument("--no-browser", action="store_true", help="не открывать браузер, передать уже сохранённый вход (data/session.json)")
     ap.add_argument("--no-send", action="store_true", help="только войти и сохранить вход на этом компьютере")
     ap.add_argument("--forget", action="store_true", help="после передачи удалить вход с этого компьютера (для чужого компьютера)")
+    ap.add_argument("--temporary", action="store_true", help="держать новый сеанс во временной папке только до завершения помощника")
     args = ap.parse_args(argv)
+    if args.temporary and (args.no_browser or args.no_send):
+        ap.error("--temporary требует нового входа и передачи на роутер")
+    if args.temporary and not shutil.which("ssh"):
+        print("Для передачи на роутер установите клиент OpenSSH и запустите помощник снова.")
+        return 2
 
     if not args.no_browser:
         if not have_playwright():
@@ -180,37 +235,10 @@ def main(argv=None):
                 return 1
             return bootstrap_and_rerun(sys.argv[1:] if argv is None else list(argv))
         ensure_chromium()
-        sys.path.insert(0, str(ROOT))
-        import fetcher
-        code = fetcher.login()
-        if code:
-            return code
-    if not SESSION.exists() or not IDS.exists():
-        print(f"Нет сохранённого входа ({SESSION}). Запустите без ключа --no-browser.")
-        return 1
-    if args.no_send:
-        print(f"Вход сохранён в {SESSION}. На роутер не передавался.")
-        return 0
-    rc = send(read_bundle(), args.router, args.user, args.identity, args.ssh_arg, args.remote_data, args.remote_data == DEFAULT_REMOTE_DATA)
-    if rc != 0:
-        print(f"Передать не получилось (код {rc}). Вход остался на этом компьютере: {SESSION}. Проверьте адрес роутера и пароль и запустите\n"
-              "команду снова с ключом --no-browser, входить через Госуслуги заново не нужно.")
-        return rc
-    if args.remote_data == DEFAULT_REMOTE_DATA:
-        print("Жду, пока дневник загрузится (до 2 минут)…", flush=True)
-        done = wait_for_diary(args.router)
-        print("Готово: дневник загрузился." if done else
-              "Вход передан. Страница закрыта паролем семьи, поэтому проверить загрузку отсюда нельзя: откройте http://dnevnik.lan и введите пароль."
-              if done is None else
-              "Вход передан. Если страница http://dnevnik.lan ещё пустая, подождите пару минут и нажмите «Обновить».")
-    if args.forget:
-        for p in (SESSION, IDS):
-            try:
-                p.unlink()
-            except OSError:
-                pass
-        print("Вход удалён с этого компьютера.")
-    return 0
+    if args.temporary:
+        with tempfile.TemporaryDirectory(prefix="my-dnevnik-login-") as directory:
+            return complete_login(args, Path(directory))
+    return complete_login(args)
 
 
 if __name__ == "__main__":

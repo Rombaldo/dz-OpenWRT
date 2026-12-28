@@ -8,6 +8,7 @@
 
 var call = {
 	status: rpc.declare({ object: 'luci.dnevnik', method: 'status' }),
+	login_helper: rpc.declare({ object: 'luci.dnevnik', method: 'login_helper' }),
 	log: rpc.declare({ object: 'luci.dnevnik', method: 'log', params: [ 'which' ] }),
 	refresh: rpc.declare({ object: 'luci.dnevnik', method: 'refresh' }),
 	check_update: rpc.declare({ object: 'luci.dnevnik', method: 'check_update' }),
@@ -52,8 +53,7 @@ var STYLE =
 	'.dn-chk.ok{color:var(--dn-ok)}.dn-chk.warn{color:var(--dn-warn)}.dn-chk.fail{color:var(--dn-bad)}.dn-chk.info{color:var(--dn-muted)}' +
 	'.dn-fix{color:inherit;opacity:.9;margin:2px 0 0 18px;font-size:12px}' +
 	'.dn-invite{width:100%;min-height:190px;font-size:13px;margin-top:10px}' +
-	'.dn-code,.dn-login-command{font:12px monospace;background:var(--dn-soft);padding:6px 8px;border-radius:6px;overflow-wrap:anywhere;margin:6px 0 0}' +
-	'.dn-login-command{display:block}' +
+	'.dn-code{font:12px monospace;background:var(--dn-soft);padding:6px 8px;border-radius:6px;overflow-wrap:anywhere;margin:6px 0 0}' +
 	'.dn-hint{color:var(--dn-muted);font-size:12px;margin:8px 0 0}' +
 	'.dn-log{max-height:260px;overflow:auto;font:12px monospace;white-space:pre-wrap;background:var(--dn-soft);padding:8px;border-radius:8px;margin:8px 0 0}';
 
@@ -72,13 +72,6 @@ function nextText(st) {
 	if (st.nextIn == null) return 'по расписанию ничего не запланировано';
 	var d = new Date(Date.now() + st.nextIn * 1000), mins = Math.max(1, Math.round(st.nextIn / 60));
 	return 'в ' + clock(d) + (mins < 60 ? ' (через ' + mins + ' мин)' : '');
-}
-function loginHelperHost(st) {
-	try {
-		var ip = new URL(st.urlIp).hostname;
-		if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return ip;
-	} catch (e) { /* Адрес роутера может быть неизвестен. */ }
-	return 'АДРЕС_РОУТЕРА';
 }
 function hourOptions(from, to, selected, suffix) {
 	var out = [];
@@ -343,8 +336,6 @@ return view.extend({
 		r.version.textContent = st.version || '—';
 		r.student.textContent = st.student ? st.student + (st.school ? ' (' + st.school + ')' : '') : '—';
 		r.login.textContent = st.needLogin ? 'нужно войти' : st.updatedAt ? 'выполнен' : 'ожидаем данные';
-		r.loginCommand.textContent = 'python3 tools/login_computer.py --router ' + loginHelperHost(st) + ' --forget';
-		r.loginWindows.textContent = 'py -3 tools/login_computer.py --router ' + loginHelperHost(st) + ' --forget';
 		r.passwordLogin.href = st.url;
 		if (!r.loginHelp.hidden) this.paintLoginResult(st, r.loginResult, this.loginBefore);
 		r.updated.textContent = whenText(st.updatedAt) + (st.days ? ', дней в расписании: ' + st.days : '');
@@ -390,6 +381,21 @@ return view.extend({
 		if (st.needLogin)
 			return this.say(node, 'warn', 'Роутер ждёт входа через Госуслуги.');
 		this.say(node, '', 'Ждём свежих данных.');
+	},
+
+	loadLoginCode: function() {
+		var self = this, r = this.refs;
+		if (r.loginCode.value) return;
+		this.say(r.loginDownloadNote, '', 'Получаем код подключения…');
+		return call.login_helper().then(function(result) {
+			if (!result || !result.ok || !/^[A-Za-z0-9_-]{20,8192}$/.test(result.code || ''))
+				return self.say(r.loginDownloadNote, 'warn', (result && result.message) || 'Код подключения недоступен.');
+			r.loginCode.value = result.code;
+			r.loginCodeBox.hidden = false;
+			self.say(r.loginDownloadNote, '', '');
+		}).catch(function() {
+			self.say(r.loginDownloadNote, 'warn', 'Не удалось получить код подключения.');
+		});
 	},
 
 	doRefresh: function() {
@@ -593,9 +599,23 @@ return view.extend({
 		r.logout = E('button', { 'class': 'cbi-button cbi-button-negative', click: function() { return self.doLogout(); } }, 'Выйти из аккаунта');
 		r.restore = E('button', { 'class': 'cbi-button', style: 'display:none', click: function() { return self.doRestore(); } }, 'Вернуть прежний вход');
 		r.open = E('a', { 'class': 'cbi-button cbi-button-action', href: st.url, target: '_blank', rel: 'noopener' }, 'Открыть дневник');
-		r.loginCommand = E('code', { 'class': 'dn-login-command' });
-		r.loginWindows = E('code', { 'class': 'dn-login-command' });
 		r.loginResult = E('p', { 'class': 'dn-note', role: 'status' });
+		r.loginDownloadNote = E('p', { 'class': 'dn-note', role: 'status', style: 'display:none' });
+		r.loginCode = E('input', { 'class': 'cbi-input-text', readonly: 'readonly', 'aria-label': 'Код подключения',
+			spellcheck: 'false', style: 'width:100%;margin-top:8px' });
+		var copy = E('button', { type: 'button', 'class': 'cbi-button', click: async function() {
+			r.loginCode.focus();
+			r.loginCode.select();
+			try {
+				if (navigator.clipboard) await navigator.clipboard.writeText(r.loginCode.value);
+				else if (!document.execCommand('copy')) throw new Error();
+				self.say(r.loginDownloadNote, 'ok', 'Код скопирован.');
+			} catch (error) {
+				self.say(r.loginDownloadNote, '', 'Код выделен. Скопируйте его с клавиатуры.');
+			}
+		} }, 'Скопировать код подключения');
+		r.loginCodeBox = E('div', {}, [ r.loginCode, copy ]);
+		r.loginCodeBox.hidden = true;
 		r.passwordLogin = E('a', { target: '_blank', rel: 'noopener', href: st.url }, 'Открыть страницу дневника');
 		var loginStart = E('button', { type: 'button', 'class': 'cbi-button', 'aria-expanded': 'false',
 			click: function() {
@@ -605,17 +625,29 @@ return view.extend({
 				var before = Date.parse(self.st.updatedAt);
 				self.loginBefore = Number.isFinite(before) ? before : null;
 				self.paintLoginResult(self.st, r.loginResult, self.loginBefore);
+				return self.loadLoginCode();
 			} }, 'Войти через Госуслуги с компьютера');
 		var loginMac = E('a', { 'class': 'cbi-button cbi-button-action', href: 'dnevnik-router-login://login',
 			click: function() { if (r.loginHelp.hidden) loginStart.click(); } }, 'Открыть помощник на Mac');
+		var launcherHint = E('p', { 'class': 'dn-hint' });
+		var helperArchive = E('a', { 'class': 'cbi-button cbi-button-action',
+			href: 'https://github.com/Rombaldo/dz-OpenWRT/releases/download/v0.30.3/dnevnik-login-helper.zip' });
+		var launcherFiles = { 'macOS': 'Откройте start-macos.command.',
+			'Windows': 'Откройте start-windows.cmd.', 'Linux': 'Выполните sh start-linux.sh.' };
+		var system = E('select', { 'class': 'cbi-input-select', 'aria-label': 'Система компьютера',
+			change: function() { showLauncher(system.value); } },
+			Object.keys(launcherFiles).map(function(name) { return E('option', { value: name }, name); }));
+		function showLauncher(name) {
+			helperArchive.textContent = 'Скачать помощник для ' + name;
+			launcherHint.textContent = 'Распакуйте ZIP. ' + launcherFiles[name] +
+				' Вставьте код подключения из этого раздела и войдите в открывшемся браузере.';
+		}
+		showLauncher(system.value);
 		r.loginHelp = E('div', {}, [
-			E('p', { 'class': 'dn-hint' }, [
-				'Запустите команду в распакованной папке проекта. ',
-				E('a', { href: 'https://github.com/Rombaldo/dz-OpenWRT/archive/refs/heads/main.zip' }, 'Скачать проект')
-			]),
-			E('p', { 'class': 'dn-k' }, 'macOS и Linux'), r.loginCommand,
-			E('p', { 'class': 'dn-k' }, 'Windows'), r.loginWindows,
-			E('p', { 'class': 'dn-hint' }, 'Введите пароль и код только на официальной странице Госуслуг. Помощник передаст сеанс Дневник.ру на роутер по SSH.'),
+			E('div', { 'class': 'dn-btns' }, [ system, helperArchive ]),
+			launcherHint,
+			E('p', { 'class': 'dn-hint' }, 'На компьютере нужны Python 3 и доступ к роутеру по SSH. Код копируйте только из своей LuCI в доверенной сети.'),
+			r.loginCodeBox, r.loginDownloadNote,
 			r.loginResult
 		]);
 		r.loginHelp.hidden = true;

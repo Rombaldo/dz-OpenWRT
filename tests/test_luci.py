@@ -1,4 +1,5 @@
 """Тесты страницы «Службы → Дневник» в LuCI: серверная часть (rpcd-плагин), установка файлов, выбор --luci и сама страница."""
+import base64
 import importlib.machinery
 import importlib.util
 import json
@@ -79,7 +80,8 @@ class PluginTests(PluginCase):
         js = VIEW.read_text()
         for m in methods:
             self.assertIn(f"method: '{m}'", js, m)                                   # страница вызывает только существующие методы
-        self.assertEqual(set(acl["read"]["ubus"]["luci.dnevnik"]), {"status", "log", "check_update", "releases", "remote_info", "doctor", "devices_list"})
+        self.assertEqual(set(acl["read"]["ubus"]["luci.dnevnik"]),
+                         {"status", "log", "check_update", "releases", "remote_info", "doctor", "devices_list", "login_helper"})
 
     def test_family_password_methods(self):
         import auth
@@ -233,6 +235,19 @@ class PluginTests(PluginCase):
         self.assertFalse(s["needLogin"] or s["syncing"] or s["updating"] or s["canRestore"])
         self.assertEqual(s["url"], "http://dnevnik.lan")
         self.assertIsInstance(s["nextIn"], int)
+
+    def test_login_helper_code_contains_only_public_keys_and_address(self):
+        plugin = load_plugin()
+        public = "ssh-ed25519 " + "A" * 44
+        result = subprocess.CompletedProcess([], 0, stdout=f"Public key portion is:\n{public} fixture-host\nFingerprint: marker\n")
+        with (patch.object(plugin, "lan_ip", return_value="192.0.2.1"),
+              patch.object(plugin.os.path, "isfile", side_effect=lambda filename: "ed25519" in filename),
+              patch.object(plugin.subprocess, "run", return_value=result)):
+            reply = plugin.login_helper({})
+        self.assertTrue(reply["ok"])
+        code = reply["code"]
+        decoded = json.loads(base64.urlsafe_b64decode(code + "=" * (-len(code) % 4)))
+        self.assertEqual(decoded, {"version": 1, "host": "192.0.2.1", "keys": [public]})
 
     def test_status_without_page_data_does_not_crash(self):
         (self.www / "data.json").unlink()
@@ -750,7 +765,8 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_esia_help_waits_for_a_fresh_successful_sync(self):
-        page = self.open({"needLogin": True})
+        code = "c3ludGhldGljX2NvZGVfZm9yX3Rlc3Q"
+        page = self.open({"needLogin": True}, {"login_helper": {"ok": True, "code": code}})
         mac = page.get_by_role("link", name="Открыть помощник на Mac")
         self.assertEqual(mac.get_attribute("href"), "dnevnik-router-login://login")
         mac.evaluate("el => el.addEventListener('click', event => event.preventDefault())")
@@ -758,7 +774,15 @@ class ViewTests(unittest.TestCase):
         button = page.get_by_role("button", name="Войти через Госуслуги с компьютера")
         status = page.get_by_role("status").filter(has_text="Роутер")
         self.assertEqual(button.get_attribute("aria-expanded"), "true")
-        self.assertTrue(page.get_by_text("python3 tools/login_computer.py --router 192.168.10.1 --forget", exact=True).is_visible())
+        self.assertEqual(page.get_by_label("Код подключения").input_value(), code)
+        selector = page.get_by_label("Система компьютера")
+        for system, filename in {"macOS": "start-macos.command", "Windows": "start-windows.cmd",
+                                 "Linux": "start-linux.sh"}.items():
+            selector.select_option(system)
+            self.assertTrue(page.get_by_text(filename, exact=False).is_visible())
+            link = page.get_by_role("link", name="Скачать помощник для " + system)
+            self.assertTrue(link.get_attribute("href").endswith("/v0.30.3/dnevnik-login-helper.zip"))
+            self.assertNotIn(code, link.get_attribute("href"))
         self.assertEqual(status.inner_text(), "Роутер ждёт входа через Госуслуги.")
         page.evaluate("() => { window.mockStatus.needLogin = false; return window.cls.poll(); }")
         self.assertTrue(page.get_by_text("Ждём свежих данных.", exact=True).is_visible())

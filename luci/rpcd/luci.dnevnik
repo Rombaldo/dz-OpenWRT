@@ -2,7 +2,9 @@
 """Серверная часть страницы «Службы → Дневник» в LuCI (rpcd-плагин, ubus-объект luci.dnevnik).
 Показывает состояние, обновляет данные, меняет расписание и имя, проверяет и ставит новую версию, делает выход из аккаунта.
 Работает только когда страницу открыли в LuCI: сам ничего не запускает и в памяти не живёт."""
+import base64
 import importlib.util
+import ipaddress
 import json
 import os
 import re
@@ -205,6 +207,34 @@ def status(_):
         "nextIn": next_run_in(every, start, end), "now": int(time.time()),
         "url": f"http://dnevnik.{domain}", "urlIp": f"http://{ip}:8765" if ip else "",
     }
+
+
+def login_helper(_):
+    """Адрес и публичные ключи SSH для переносимого помощника. Без данных дневника."""
+    host = lan_ip()
+    try:
+        host = str(ipaddress.IPv4Address(host))
+    except ValueError:
+        return {"ok": False, "message": "Не удалось определить IPv4-адрес роутера."}
+    keys = []
+    for kind in ("ed25519", "ecdsa", "rsa"):
+        filename = f"/etc/dropbear/dropbear_{kind}_host_key"
+        if not os.path.isfile(filename):
+            continue
+        try:
+            result = subprocess.run(["dropbearkey", "-y", "-f", filename], capture_output=True, text=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if result.returncode:
+            continue
+        for line in result.stdout.splitlines():
+            match = re.fullmatch(r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)) ([A-Za-z0-9+/]{20,2048}={0,2})(?: [^\r\n]*)?", line)
+            if match:
+                keys.append(" ".join(match.groups()))
+    if not keys:
+        return {"ok": False, "message": "На роутере не найдены стандартные публичные ключи SSH. Используйте настроенный помощник."}
+    payload = json.dumps({"version": 1, "host": host, "keys": keys}, separators=(",", ":")).encode("ascii")
+    return {"ok": True, "code": base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")}
 
 
 def log(args):
@@ -524,6 +554,7 @@ def logins_clear(_):
 
 METHODS = {
     "status": (status, {}), "log": (log, {"which": ""}), "refresh": (refresh, {}), "check_update": (check_update, {}),
+    "login_helper": (login_helper, {}),
     "releases": (releases, {}), "update": (update, {"version": ""}),
     "set_config": (set_config, {"every": 0, "from": 0, "to": 0, "name": ""}),
     "logout_begin": (logout_begin, {}), "logout_confirm": (logout_confirm, {"token": ""}), "logout_restore": (logout_restore, {}),
