@@ -294,6 +294,36 @@ class RatingUiTests(MarksUiBase):
         page.close()
         self.assertEqual(self.errors, [])
 
+    def test_rating_from_another_term_does_not_follow_the_current_grades(self):
+        data = page_data()
+        data["rating"]["period"] = " 2\u00a0триместр "
+        page = self.open(data)
+        self.assertIn("1 триместр", page.inner_text('[data-grade-picker="period"]'))
+        self.assertFalse(page.query_selector("#main .plaques, #main .sbar"))
+        page.click(".scard .chips [data-mark]")
+        page.wait_for_selector("#modal .markmodal")
+        self.assertFalse(page.query_selector("#modal .plq"))
+        page.click("#modal [data-open-subject]")
+        page.wait_for_selector("#screen.scr-subject")
+        self.assertNotIn("В параллели", self.screen(page))
+        self.assertTrue(page.query_selector("#screen .chips .mark"))
+        page.close()
+        self.assertEqual(self.errors, [])
+
+    def test_rating_matches_the_number_and_kind_of_period(self):
+        page = self.open(page_data())
+        self.assertTrue(page.query_selector("#main .plaques"))
+        for label, expected in [("1 триместр", True), ("1 четверть", False),
+                                ("2-й триместр", False), ("", True)]:
+            with self.subTest(label=label):
+                self.assertEqual(page.evaluate("""label => {
+                    data.rating.period = label;
+                    const year = data.years[0];
+                    return gradeRatingApplies(year, defaultGradeTerm(year));
+                }""", label), expected)
+        page.close()
+        self.assertEqual(self.errors, [])
+
     def test_without_rating_everything_still_works(self):
         data = page_data()
         data.pop("rating"), data.pop("markInfo")

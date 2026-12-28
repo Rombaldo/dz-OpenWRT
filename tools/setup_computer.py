@@ -88,6 +88,7 @@ def build_script(luci=True, remote=True, password="", hint="", install_url=INSTA
     он передаётся программе password.py переменными окружения, а не аргументами."""
     lines = [
         "export DNEVNIK_MACHINE=1",
+        f'first_install=""; [ -f {q(app)}/VERSION ] || first_install=--first-install',
         'echo "==> Ставлю «Мой дневник» на роутер…"',
         f"( wget -qO- {q(install_url)} | sh -s -- {'--luci' if luci else '--no-luci'} ) </dev/null",
         'rc=$?; [ "$rc" = "0" ] || { echo "@@FAILED install $rc"; exit 1; }',
@@ -106,7 +107,7 @@ def build_script(luci=True, remote=True, password="", hint="", install_url=INSTA
         ]
     lines += [
         'echo "==> Итоговая проверка"',
-        f"python3 {app}/router/doctor.py --summary </dev/null",
+        f"python3 {app}/router/doctor.py --summary $first_install </dev/null",
         'echo "@@DONE"',
     ]
     return "\n".join(lines) + "\n"

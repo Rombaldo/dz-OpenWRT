@@ -3,6 +3,7 @@
 
     python3 /root/dnevnik/router/doctor.py              полный список с пояснениями
     python3 /root/dnevnik/router/doctor.py --summary    только замечания и итог (так показывает установщик)
+    Флаг --first-install отмечает первый вход как следующий шаг после установки.
     python3 /root/dnevnik/router/doctor.py --report     текст для просьбы о помощи: без паролей, логинов, имён и адресов
     python3 /root/dnevnik/router/doctor.py --json       то же для программ (так читает страница LuCI)
 
@@ -225,12 +226,15 @@ def page_data():
         return {}
 
 
-def check_login_and_sync():
+def check_login_and_sync(first_install=False):
     out = []
     has_login = any(os.path.exists(os.path.join(DATA, n)) for n in ("session.json", "credentials.json"))
     page = page_data()
     status = page.get("status") or {}
-    if not has_login:
+    pending = first_install and not has_login and not page.get("updatedAt")
+    if pending:
+        out.append(R("first_login", INFO, "Вход в Дневник.ру", "ожидается первый вход"))
+    elif not has_login:
         out.append(R("login", FAIL, "Вход в Дневник.ру", "ещё не выполнен",
                      "откройте страницу дневника и введите логин и пароль от Дневник.ру (или войдите через Госуслуги на компьютере, см. README)"))
     elif status.get("needLogin"):
@@ -253,7 +257,7 @@ def check_login_and_sync():
             out.append(R("sync", OK, "Свежесть данных", f"обновлено {age_h:.1f} ч назад, дней в расписании: {days}" if age_h is not None else f"дней в расписании: {days}"))
     elif has_login:
         out.append(R("sync", WARN, "Свежесть данных", "данных пока нет", "подождите пару минут после входа и нажмите «Обновить»; журнал: tail /tmp/dnevnik-sync.log"))
-    if last.startswith(("NEED_LOGIN", "ERROR")):
+    if last.startswith("ERROR") or (last.startswith("NEED_LOGIN") and not pending):
         out.append(R("sync_log", WARN, "Последнее обновление с сайта", last.split(":")[0], "см. журнал: tail /tmp/dnevnik-sync.log"))
     return out
 
@@ -382,7 +386,7 @@ def check_logins():
     return []
 
 
-def run_checks():
+def run_checks(first_install=False):
     results = []
     results += check_system()
     remote, installed, funnel_on, url = check_remote()
@@ -390,7 +394,7 @@ def run_checks():
     results += check_web()
     results += check_name()
     results += check_cron()
-    results += check_login_and_sync()
+    results += check_login_and_sync(first_install)
     results += check_internet()
     family = family_enabled()
     if family:
@@ -430,7 +434,15 @@ def render(results, summary_only=False, report=False):
         if r.fix and r.status in (WARN, FAIL):
             lines.append(f"    что делать: {r.fix}")
     s = summarize(results)
-    lines.append(VERDICT[s["verdict"]])
+    if any(r.id == "first_login" for r in results):
+        if s["fail"]:
+            lines.append(VERDICT["problems"])
+        else:
+            lines.append("ИТОГ: дневник установлен. Осталось войти в Дневник.ру.")
+        lines.append("    Введите логин и пароль на странице дневника или войдите через Госуслуги на компьютере "
+                     "с помощью tools/login_computer.py. После входа дождитесь загрузки данных.")
+    else:
+        lines.append(VERDICT[s["verdict"]])
     return "\n".join(lines)
 
 
@@ -446,7 +458,7 @@ def report_text(results):
 
 
 def main(argv):
-    results, url = run_checks()
+    results, url = run_checks(first_install="--first-install" in argv)
     summary = summarize(results)
     if "--json" in argv:
         print(json.dumps({"results": [r.as_dict() for r in results], "summary": summary, "address": url}, ensure_ascii=False))

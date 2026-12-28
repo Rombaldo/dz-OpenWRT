@@ -70,6 +70,12 @@ class ScriptTests(unittest.TestCase):
         self.assertLess(out.index("@@ADDRESS"), out.index("@@DONE"))
         self.assertIn("установщик: ключи --luci", out)
 
+    def test_only_new_installations_expect_the_first_login(self):
+        self.assertIn("doctor.py --summary --first-install", self.run_script()[2])
+        self.log.write_text("")
+        (self.app / "VERSION").write_text("1.0")
+        self.assertNotIn("--first-install", self.run_script()[2])
+
     def test_password_goes_through_environment_never_through_arguments(self):
         code, out, log = self.run_script(luci=False, remote=False, password="секрет-123", hint="имя кота")
         self.assertEqual(code, 0, out)

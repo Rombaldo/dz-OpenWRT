@@ -1,6 +1,6 @@
 // Документ живёт только до возврата к уроку. Код нужного формата загружается по нажатию.
 const documentPreviews = new WeakMap();
-const readerVersion = "0.30.0";
+const readerVersion = "0.30.1";
 
 function openDocument(file, key) {
   const screen = { t: "file", file };

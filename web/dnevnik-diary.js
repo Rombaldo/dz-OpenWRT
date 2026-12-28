@@ -230,8 +230,15 @@ function archiveGradeChoice(year) {
 
 function gradeRatingApplies(year, term) {
   if (!year) return true;
-  const periodNumber = /^(d+)s/.exec(ratingData()?.period || "")?.[1];
-  return year.current && term === defaultGradeTerm(year) && (!periodNumber || !term || Number(periodNumber) === term.number);
+  if (!year.current || term !== defaultGradeTerm(year)) return false;
+  const period = ratingData()?.period?.trim();
+  if (!period || !term) return true;
+  // Сайт может прислать рейтинг предыдущего периода даже после смены триместра.
+  const number = /^(\d+)(?:-й|-я|-е)?(?:\s|$)/i.exec(period)?.[1];
+  if (number && Number(number) !== term.number) return false;
+  const kind = (label) => /триместр|четверт|полугоди|семестр/i.exec(label)?.[0].toLowerCase();
+  const ratingKind = kind(period), termKind = kind(term.name);
+  return !ratingKind || !termKind || ratingKind === termKind;
 }
 
 function gradeSubjects(year, term) {

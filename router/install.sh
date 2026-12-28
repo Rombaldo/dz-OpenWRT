@@ -10,7 +10,7 @@
 #   без LuCI (по умолчанию):  wget -qO- https://raw.githubusercontent.com/Rombaldo/dnevnik-OpenWRT/main/router/install.sh | sh
 #   с LuCI:                   wget -qO- https://raw.githubusercontent.com/Rombaldo/dnevnik-OpenWRT/main/router/install.sh | sh -s -- --luci
 #   убрать страницу LuCI:     ... | sh -s -- --no-luci
-#   с уведомлениями:          ... | sh -s -- --push       (ставит модуль для отправки уведомлений, около 4 МБ; включаются на телефоне в ⚙)
+#   с уведомлениями:          ... | sh -s -- --push       (ставит модуль для отправки уведомлений, включаются на телефоне в ⚙)
 #   с выходом в интернет:     ... | sh -s -- --remote     (после установки запускает router/remote.sh: Tailscale и постоянный адрес
 #                                                          для семьи; нужен пароль семьи, без него в интернет не выставляет;
 #                                                          ключи можно сочетать: sh -s -- --luci --remote)
@@ -114,6 +114,12 @@ name_resolves() { [ -n "$2" ] && nslookup "$1" 127.0.0.1 2>/dev/null | grep -qwF
 [ "$(id -u)" = "0" ] || die "запускайте от root"
 [ -f /etc/openwrt_release ] || die "это не OpenWrt"
 OLD=$(cat "$APP/VERSION" 2>/dev/null || echo "нет")
+FIRST_INSTALL=""
+if [ ! -f "$APP/VERSION" ]; then FIRST_INSTALL=--first-install; fi
+
+# Раздел с программой может быть на ext4 или сжатом overlay. Измеряем на самом устройстве.
+free_app_kb() { df -k /root 2>/dev/null | awk 'NF >= 5 && $(NF-2) ~ /^[0-9]+$/ {print $(NF-2)}'; }
+FREE_BEFORE=$(free_app_kb) || FREE_BEFORE=""
 if [ "$LUCI" = "auto" ]; then   # без ключей: раз страница LuCI уже стоит, она обновляется вместе с программой
     if [ -f /www/luci-static/resources/view/dnevnik/status.js ]; then LUCI=1; else LUCI=0; fi
 fi
@@ -258,9 +264,6 @@ if [ -f "$APP/data/auth.json" ]; then
 else
     echo "    Пароль семьи не задан: страницу видит любой, у кого есть к ней доступ. Задайте его в «Настройки» → «Пароль для семьи» (обязательно, если открываете страницу вне дома)."
 fi
-if [ ! -s "$APP/data/credentials.json" ] && [ ! -s "$APP/data/session.json" ]; then
-    echo "    Осталось один раз ввести логин и пароль от Дневник.ру: откройте страницу ниже на телефоне и заполните форму."
-fi
 if [ "$NAME_OK" = "1" ]; then
     echo "    Страница: http://dnevnik.$DOMAIN   (запасной адрес: http://$LANIP:8765)"
 elif [ -n "$LANIP" ]; then
@@ -272,7 +275,15 @@ fi
 # 6. Проверка, что всё работает (только показывает замечания; ничего не меняет)
 echo
 say "Проверяю, что всё работает…"
-python3 "$APP/router/doctor.py" --summary || true
+python3 "$APP/router/doctor.py" --summary $FIRST_INSTALL || true
+FREE_AFTER=$(free_app_kb) || FREE_AFTER=""
+if [ -n "$FREE_AFTER" ]; then
+    awk -v before="$FREE_BEFORE" -v after="$FREE_AFTER" -v first="$FIRST_INSTALL" 'BEGIN {
+        printf "    Свободно на разделе дневника %.1f МиБ.\n", after / 1024
+        if (first && before > after)
+            printf "    За время установки с учётом зависимостей занято %.1f МиБ.\n", (before - after) / 1024
+    }'
+fi
 echo "    Полная проверка в любой момент: python3 $APP/router/doctor.py   (или кнопка в LuCI: Службы → Дневник)"
 
 # 6а. Уведомления (по желанию, ключ --push)
