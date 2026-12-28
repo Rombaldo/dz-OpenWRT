@@ -61,22 +61,20 @@ const ageWord = new Intl.PluralRules("ru");
 const ageUnits = { one: "год", few: "года", many: "лет", other: "лет" };
 
 async function loadClassRoster(screen) {
-  let roster = { members: [], birthdays: [] };
+  let members = [];
   try {
     const response = await fetch("cgi-bin/data?class=1", { cache: "no-store" });
     if (response.ok) {
       const body = await response.json();
-      if (Array.isArray(body.members)) roster = {
-        members: body.members, birthdays: Array.isArray(body.birthdays) ? body.birthdays : [],
-      };
+      if (Array.isArray(body.members)) members = body.members;
     }
   } catch {}
-  rosterByScreen.set(screen, roster);
+  rosterByScreen.set(screen, members);
   if (screens.at(-1) === screen) renderScreen();
 }
 
 function classRosterScreen(screen) {
-  const { members, birthdays } = rosterByScreen.get(screen) || {};
+  const members = rosterByScreen.get(screen);
   const notice = window.__DATA__ ? "Список доступен в онлайн-версии дневника." :
     members ? "Список класса пока недоступен." : "Загружаем список класса…";
   const rows = members?.map(({ name, age }) => {
@@ -84,10 +82,7 @@ function classRosterScreen(screen) {
     return `<li><span class="class-initial" aria-hidden="true">${esc(initial)}</span><div><b>${esc(name)}</b>
       ${Number.isInteger(age) ? `<small>${age} ${ageUnits[ageWord.select(age)]}</small>` : ""}</div></li>`;
   }).join("");
-  const greetings = birthdays?.map(name => `<article class="set-card class-birthday">
-    <span aria-hidden="true">🎉</span><div><h2>День рождения!</h2><p>${esc(name)} празднует сегодня день рождения</p></div>
-  </article>`).join("") || "";
-  return { html: scrTop("Мой класс", data?.student?.class || "") + greetings +
+  return { html: scrTop("Мой класс", data?.student?.class || "") +
     (rows ? `<ul class="set-card class-roster">${rows}</ul>` :
       `<div class="set-card" role="status">${notice}</div>`), theme: "profile-sub" };
 }

@@ -11,7 +11,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import core
-from tools.import_birthdays import visible_birthdays
 
 
 class ClassRosterTests(unittest.TestCase):
@@ -31,44 +30,12 @@ class ClassRosterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             data = Path(root)
             (data / "student.json").write_text(json.dumps({"classGroupId": "11"}))
+            (data / "class-birthdays.json").write_text(json.dumps({"names": {"Ученица": "У. Т."}}))
             cache = data / "class-roster.json"
             for group in ("11", "22"):
                 members = [{"name": "Ученица", "age": 11}]
                 cache.write_text(json.dumps({"group": group, "members": members}))
-                self.assertEqual(core.class_roster(data)["members"], members if group == "11" else [])
-
-    def test_import_only_keeps_unambiguous_names_for_today_and_the_current_account(self):
-        with tempfile.TemporaryDirectory() as root:
-            data = Path(root)
-            (data / "student.json").write_text('{"classGroupId":"11"}')
-            ids = data / "ids.json"
-            ids.write_text('{"personId":"2"}')
-            (data / "class-roster.json").write_text(json.dumps({"group": "11", "members": [
-                {"name": "Альфа Омега"}, {"name": "Бета Сигма"}, {"name": "Бета Сапфир"},
-            ]}))
-            capture = {"day": date.today().isoformat(), "names": ["Альфа О.", "Бета С.", "Гамма П."]}
-            self.assertEqual(core.import_class_birthdays(data, capture), 1)
-            self.assertEqual(core.class_roster(data)["birthdays"], ["Альфа О."])
-            self.assertEqual(core.import_class_birthdays(data, capture), 1)
-            with self.assertRaises(ValueError):
-                core.import_class_birthdays(data, dict(capture, day="2020-01-01"))
-            ids.write_text('{"personId":"3"}')
-            self.assertNotIn("birthdays", core.class_roster(data))
-
-    def test_reads_only_a_today_message_inside_a_birthday_card(self):
-        xml = """<?xml version="1.0"?><hierarchy>
-          <node resource-id="ru.dnevnik.app:id/CommunicationTabs.Events"/>
-          <node package="ru.dnevnik.app">
-            <node text="День рождения!"/>
-            <node text="Альфа О. празднует сегодня День Рождения"/>
-            <node text="Бета С. празднует завтра День Рождения"/>
-          </node>
-          <node package="ru.dnevnik.app">
-            <node text="Другое событие"/>
-            <node text="Гамма П. празднует сегодня День Рождения"/>
-          </node>
-        </hierarchy>UI hierarchy dumped to: /dev/tty"""
-        self.assertEqual(visible_birthdays(xml.encode()), ["Альфа О."])
+                self.assertEqual(core.class_roster(data), {"members": members if group == "11" else []})
 
 
 # ---------------------------------------------------------------- разбор данных
