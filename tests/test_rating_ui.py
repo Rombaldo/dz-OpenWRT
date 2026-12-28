@@ -71,13 +71,14 @@ class RatingUiTests(MarksUiBase):
         data["student"]["classGroupId"] = "12345"
         page = self.open(data=data, tab="hw")
         page.locator('nav.tabs [data-tab="hw"]').click()
-        page.route("**/cgi-bin/data?class=1", lambda route: route.fulfill(json={"members": [
+        page.route("**/cgi-bin/data?class=1", lambda route: route.fulfill(json={"birthdays": ["Ученик У."], "members": [
             {"name": "Ученик <тест>", "age": 13}, {"name": "Ученица"},
         ]}))
         url = page.url
         page.get_by_role("button", name="Мой класс").click()
         roster = page.locator("#screen .class-roster")
         roster.wait_for()
+        self.assertEqual(page.locator("#screen .class-birthday p").inner_text(), "Ученик У. празднует сегодня день рождения")
         self.assertEqual(roster.locator("b").all_inner_texts(), ["Ученик <тест>", "Ученица"])
         self.assertEqual(roster.locator("small").all_inner_texts(), ["13 лет"])
         self.assertEqual(page.url, url)

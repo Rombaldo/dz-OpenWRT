@@ -329,13 +329,74 @@ def fetch_class_roster(client, group):
     return parse_class_roster(client.fetch_html(url))
 
 
-def class_roster(data_dir):
+def class_roster_selection(data_dir):
     data_dir = Path(data_dir)
     student = read_json(data_dir / "student.json", {}) or {}
     cached = read_json(data_dir / "class-roster.json", {}) or {}
     group = student.get("classGroupId")
     members = cached.get("members") if group and cached.get("group") == group else None
-    return {"members": members or []}
+    return group, members or []
+
+
+def class_birthdays(data_dir, group):
+    scope = homework_scope(data_dir)
+    saved = read_json(Path(data_dir) / "class-birthdays.json", {}) or {}
+    if scope and group and (saved.get("scope"), saved.get("group"), saved.get("day")) == (
+        scope, group, date.today().isoformat(),
+    ):
+        return saved.get("names") or {}
+    return {}
+
+
+def class_roster(data_dir):
+    group, members = class_roster_selection(data_dir)
+    saved = class_birthdays(data_dir, group)
+    result = {"members": members}
+    labels = [saved[row["name"]] for row in members if row["name"] in saved]
+    if labels:
+        result["birthdays"] = labels
+    return result
+
+
+def import_class_birthdays(data_dir, capture):
+    """Принять видимые поздравления с компьютера по SSH и сверить со списком класса."""
+    import fcntl
+
+    labels = capture.get("names") if isinstance(capture, dict) else None
+    if not isinstance(labels, list) or not 1 <= len(labels) <= 50 or any(
+        not isinstance(label, str) or not re.fullmatch(r"[^\W\d_]+(?:-[^\W\d_]+)*\s+[^\W\d_]\.", label)
+        or len(label) > 80 for label in labels
+    ):
+        raise ValueError("Нужны имена и инициалы с видимых карточек.")
+    today = date.today().isoformat()
+    if capture.get("day") != today:
+        raise ValueError("Дата на телефоне не совпадает с датой на роутере.")
+    data_dir = Path(data_dir)
+    lock = os.open(data_dir, os.O_RDONLY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        group, members = class_roster_selection(data_dir)
+        scope = homework_scope(data_dir)
+        if not scope or not members:
+            raise ValueError("Список текущего класса ещё не загружен.")
+        saved = class_birthdays(data_dir, group)
+        matched = {}
+        for label in labels:
+            first, initial = label.casefold().replace("ё", "е").split()
+            candidates = []
+            for row in members:
+                parts = row["name"].casefold().replace("ё", "е").split()
+                if parts[0] == first and any(part.startswith(initial[0]) for part in parts[1:]):
+                    candidates.append(row["name"])
+            if len(candidates) == 1:
+                matched[candidates[0]] = label
+        if matched and (saved | matched) != saved:
+            write_private(data_dir / "class-birthdays.json", json.dumps({
+                "scope": scope, "group": group, "day": today, "names": saved | matched,
+            }, ensure_ascii=False))
+        return len(matched)
+    finally:
+        os.close(lock)
 
 
 def parse_final(data, group):
@@ -907,7 +968,7 @@ def fetch_teachers(client, ids, history, old=None, now=None):
 
 # ---------------------------------------------------------------- выход из аккаунта
 LOGOUT_FILES = ["session.json", "credentials.json", "ids.json", "history.json", "student.json", "years.json", "teachers.json", "rating.json", "marks.json", "rating-history.json",
-                "rating-check.json", "login-state.json", "homework.json", "class-roster.json"]
+                "rating-check.json", "login-state.json", "homework.json", "class-roster.json", "class-birthdays.json"]
 BACKUP_KEEP = 24 * 3600        # после выхода прежний вход можно вернуть в течение суток
 LOGOUT_MIN_WAIT = 2            # второе подтверждение раньше, чем через 2 секунды, не принимается
 LOGOUT_MAX_WAIT = 120          # и позже, чем через 2 минуты, тоже

@@ -926,6 +926,12 @@
   .class-roster li + li { border-top: 1px solid var(--line); }
   .class-roster li div { min-width: 0; overflow-wrap: anywhere; }
   .class-roster small { display: block; color: var(--android-muted); margin-top: 2px; }
+  .profile-sub .class-birthday {
+    display: flex; align-items: center; gap: 12px; border: 1px solid var(--line);
+  }
+  .class-birthday > span { font-size: 24px; }
+  .class-birthday h2 { font-size: var(--text-main); margin: 0 0 4px; }
+  .class-birthday p { margin: 0; overflow-wrap: anywhere; }
   .class-initial {
     display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 50%;
     background: var(--android-context); color: #fff; font-weight: 700;
