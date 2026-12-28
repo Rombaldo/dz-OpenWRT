@@ -15,6 +15,7 @@ import argparse
 import base64
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -32,13 +33,27 @@ DEFAULT_REMOTE_DATA = "/root/dnevnik/data"
 
 # Эта программа выполняется на роутере (Python там уже стоит). Проверяет присланное и кладёт файлы с правами 600.
 REMOTE_CODE = r'''
-import json, os, sys, base64, subprocess
+import json, os, sys, subprocess
 d = sys.argv[2]
-bundle = json.loads(base64.b64decode(sys.argv[3]).decode("utf-8"))
+try:
+    payload = sys.stdin.buffer.read(256 * 1024 + 1)
+    if len(payload) > 256 * 1024:
+        raise ValueError
+    bundle = json.loads(payload)
+    if not isinstance(bundle, dict):
+        raise ValueError
+except ValueError:
+    print("ОШИБКА: присланный вход выглядит неправильно, на роутере ничего не изменено.")
+    sys.exit(3)
+
+def diary_domain(value):
+    domain = value.lstrip(".").lower() if isinstance(value, str) else ""
+    return domain == "dnevnik.ru" or domain.endswith(".dnevnik.ru")
+
 sess, ids = bundle.get("session"), bundle.get("ids")
 ok = isinstance(sess, list) and len(sess) > 0 and all(
     isinstance(c, dict) and isinstance(c.get("name"), str) and isinstance(c.get("value"), str)
-    and str(c.get("domain", "")).lstrip(".").endswith("dnevnik.ru") for c in sess)
+    and diary_domain(c.get("domain")) for c in sess)
 ok = ok and isinstance(ids, dict) and str(ids.get("personId", "")).isdigit() and str(ids.get("schoolId", "")).isdigit()
 if not ok:
     print("ОШИБКА: присланный вход выглядит неправильно, на роутере ничего не изменено.")
@@ -61,18 +76,17 @@ except Exception:
 put("session.json", json.dumps(sess, ensure_ascii=False))
 put("ids.json", json.dumps(ids))
 print("Вход сохранён на роутере.")
-if sys.argv[4] == "sync" and os.path.exists("/root/dnevnik/router/sync.sh"):
+if sys.argv[3] == "sync" and os.path.exists("/root/dnevnik/router/sync.sh"):
     subprocess.Popen(["/root/dnevnik/router/sync.sh"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
     print("Обновление запущено.")
 '''
 
 
-def remote_command(bundle, data_dir=DEFAULT_REMOTE_DATA, sync=True):
-    """Одна строка для роутера. В ней нет кавычек внутри, поэтому одинаково работает из Windows, Mac и Linux."""
+def remote_command(data_dir=DEFAULT_REMOTE_DATA, sync=True):
+    """Команда для роутера. Данные входа передаются отдельно через stdin SSH."""
     code = base64.b64encode(REMOTE_CODE.encode("utf-8")).decode()
-    payload = base64.b64encode(json.dumps(bundle, ensure_ascii=False).encode("utf-8")).decode()
-    return f"python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))' {code} {data_dir} {payload} {'sync' if sync else 'nosync'}"
+    return f"python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))' {code} {shlex.quote(data_dir)} {'sync' if sync else 'nosync'}"
 
 
 # ---------- подготовка окружения ----------
@@ -121,10 +135,11 @@ def send(bundle, router, user, identity, extra, data_dir, sync):
               "Добавить компонент → «Клиент OpenSSH». Потом запустите команду снова: войти заново не придётся, вход уже сохранён\n"
               f"в {SESSION}.")
         return 2
-    cmd = ["ssh", "-o", "ConnectTimeout=15"] + (["-i", identity] if identity else []) + list(extra) + [f"{user}@{router}", remote_command(bundle, data_dir, sync)]
+    cmd = ["ssh", "-T", "-o", "ConnectTimeout=15"] + (["-i", identity] if identity else []) + list(extra) + [f"{user}@{router}", remote_command(data_dir, sync)]
     print(f"Передаю вход на роутер {router}. Если спросит «yes/no», напишите yes, потом введите пароль роутера "
           "(при вводе символы не показываются).", flush=True)
-    return subprocess.call(cmd)
+    payload = json.dumps(bundle, ensure_ascii=False).encode("utf-8")
+    return subprocess.run(cmd, input=payload).returncode
 
 
 def wait_for_diary(router, seconds=120):

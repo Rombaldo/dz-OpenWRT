@@ -29,8 +29,8 @@ class RemoteTests(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def run_remote(self, bundle, sync=False):
-        cmd = lc.remote_command(bundle, str(self.data), sync)
-        return subprocess.run(["sh", "-c", cmd], capture_output=True, text=True, timeout=30)      # так команду выполнит роутер
+        cmd = lc.remote_command(str(self.data), sync)
+        return subprocess.run(["sh", "-c", cmd], input=json.dumps(bundle), capture_output=True, text=True, timeout=30)
 
     def test_files_are_saved_privately(self):
         r = self.run_remote({"session": SESS, "ids": IDS})
@@ -55,6 +55,7 @@ class RemoteTests(unittest.TestCase):
         (self.data / "session.json").write_text("старый вход")
         for bad in ({"session": [], "ids": IDS}, {"session": "x", "ids": IDS}, {"session": SESS, "ids": {"personId": "a", "schoolId": "1"}},
                     {"session": SESS, "ids": {}}, {"session": [{"name": "a", "value": "b", "domain": ".gosuslugi.ru"}], "ids": IDS},
+                    {"session": [dict(SESS[0], domain="notdnevnik.ru")], "ids": IDS},
                     {"session": [{"name": "a"}], "ids": IDS}, {}):
             r = self.run_remote(bad)
             self.assertEqual(r.returncode, 3, bad)
@@ -63,13 +64,19 @@ class RemoteTests(unittest.TestCase):
         self.assertFalse((self.data / "ids.json").exists())
 
     def test_command_is_portable_between_shells(self):
-        cmd = lc.remote_command({"session": SESS, "ids": IDS})
+        cmd = lc.remote_command()
         self.assertNotIn('"', cmd)                      # кавычки внутри ломаются при передаче из Windows
         self.assertNotIn("\n", cmd)
         self.assertLess(len(cmd), 30000)                 # предел длины команды в Windows 32 КБ
         self.assertTrue(cmd.startswith("python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))'"))
-        long = lc.remote_command({"session": SESS * 15, "ids": IDS})
-        self.assertLess(len(long), 30000)
+
+    def test_malformed_input_and_large_payload_are_refused(self):
+        for body in ("[", "[]", " " * (256 * 1024 + 1)):
+            with self.subTest(length=len(body)):
+                r = subprocess.run(["sh", "-c", lc.remote_command(str(self.data), False)],
+                                   input=body, capture_output=True, text=True, timeout=30)
+                self.assertEqual(r.returncode, 3)
+                self.assertFalse(self.data.exists())
 
     def test_cyrillic_cookie_values_survive(self):
         sess = [dict(SESS[0], value="значение")]
@@ -113,6 +120,15 @@ class MainTests(unittest.TestCase):
         self.assertEqual(args[args.index("-i") + 1], "/k/key")
         self.assertIn("BatchMode=yes", args)
         self.assertTrue((self.local / "session.json").exists())                  # без --forget вход остаётся и на этом компьютере
+
+    def test_session_is_sent_on_stdin_and_never_in_ssh_command(self):
+        bundle = {"session": [dict(SESS[0], value="synthetic-session-for-stdin")], "ids": IDS}
+        with mock.patch.object(lc.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            self.assertEqual(lc.send(bundle, "test-router", "root", None, [], str(self.local), False), 0)
+        args, kwargs = run.call_args
+        self.assertEqual(json.loads(kwargs["input"]), bundle)
+        self.assertEqual(args[0][-1], lc.remote_command(str(self.local), False))
 
     def test_forget_removes_the_local_copy_only_after_success(self):
         remote = self.tmp / "router-data"

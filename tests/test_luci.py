@@ -749,6 +749,25 @@ class ViewTests(unittest.TestCase):
         self.assertIn("Не удалось обновить", page.inner_text(".dn-pill"))
         self.assertEqual(self.errors, [])
 
+    def test_esia_help_waits_for_a_fresh_successful_sync(self):
+        page = self.open({"needLogin": True})
+        mac = page.get_by_role("link", name="Открыть помощник на Mac")
+        self.assertEqual(mac.get_attribute("href"), "dnevnik-router-login://login")
+        mac.evaluate("el => el.addEventListener('click', event => event.preventDefault())")
+        mac.click()
+        button = page.get_by_role("button", name="Войти через Госуслуги с компьютера")
+        status = page.get_by_role("status").filter(has_text="Роутер")
+        self.assertEqual(button.get_attribute("aria-expanded"), "true")
+        self.assertTrue(page.get_by_text("python3 tools/login_computer.py --router 192.168.10.1 --forget", exact=True).is_visible())
+        self.assertEqual(status.inner_text(), "Роутер ждёт входа через Госуслуги.")
+        page.evaluate("() => { window.mockStatus.needLogin = false; return window.cls.poll(); }")
+        self.assertTrue(page.get_by_text("Ждём свежих данных.", exact=True).is_visible())
+        page.evaluate("() => { window.mockStatus.updatedAt = '2026-11-12T02:00:00'; window.mockStatus.error = 'сбой'; return window.cls.poll(); }")
+        self.assertFalse(page.get_by_text("Вход подтверждён, дневник обновлён.").is_visible())
+        page.evaluate("() => { window.mockStatus.error = null; return window.cls.poll(); }")
+        self.assertTrue(page.get_by_text("Вход подтверждён, дневник обновлён.").is_visible())
+        self.assertEqual(self.errors, [])
+
     def test_server_text_is_not_executed(self):
         page = self.open({"student": '<img src=x onerror="window.pwned=1">', "school": "<b>x</b>", "name": '"><script>window.pwned=1</script>'})
         self.assertIsNone(page.query_selector(".dn img"))

@@ -52,7 +52,8 @@ var STYLE =
 	'.dn-chk.ok{color:var(--dn-ok)}.dn-chk.warn{color:var(--dn-warn)}.dn-chk.fail{color:var(--dn-bad)}.dn-chk.info{color:var(--dn-muted)}' +
 	'.dn-fix{color:inherit;opacity:.9;margin:2px 0 0 18px;font-size:12px}' +
 	'.dn-invite{width:100%;min-height:190px;font-size:13px;margin-top:10px}' +
-	'.dn-code{font:12px monospace;background:var(--dn-soft);padding:6px 8px;border-radius:6px;overflow-wrap:anywhere;margin:6px 0 0}' +
+	'.dn-code,.dn-login-command{font:12px monospace;background:var(--dn-soft);padding:6px 8px;border-radius:6px;overflow-wrap:anywhere;margin:6px 0 0}' +
+	'.dn-login-command{display:block}' +
 	'.dn-hint{color:var(--dn-muted);font-size:12px;margin:8px 0 0}' +
 	'.dn-log{max-height:260px;overflow:auto;font:12px monospace;white-space:pre-wrap;background:var(--dn-soft);padding:8px;border-radius:8px;margin:8px 0 0}';
 
@@ -71,6 +72,13 @@ function nextText(st) {
 	if (st.nextIn == null) return 'по расписанию ничего не запланировано';
 	var d = new Date(Date.now() + st.nextIn * 1000), mins = Math.max(1, Math.round(st.nextIn / 60));
 	return 'в ' + clock(d) + (mins < 60 ? ' (через ' + mins + ' мин)' : '');
+}
+function loginHelperHost(st) {
+	try {
+		var ip = new URL(st.urlIp).hostname;
+		if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return ip;
+	} catch (e) { /* Адрес роутера может быть неизвестен. */ }
+	return 'АДРЕС_РОУТЕРА';
 }
 function hourOptions(from, to, selected, suffix) {
 	var out = [];
@@ -334,7 +342,11 @@ return view.extend({
 		r.pill.textContent = p[1];
 		r.version.textContent = st.version || '—';
 		r.student.textContent = st.student ? st.student + (st.school ? ' (' + st.school + ')' : '') : '—';
-		r.login.textContent = st.needLogin ? 'нужно войти (на странице дневника)' : 'выполнен';
+		r.login.textContent = st.needLogin ? 'нужно войти' : st.updatedAt ? 'выполнен' : 'ожидаем данные';
+		r.loginCommand.textContent = 'python3 tools/login_computer.py --router ' + loginHelperHost(st) + ' --forget';
+		r.loginWindows.textContent = 'py -3 tools/login_computer.py --router ' + loginHelperHost(st) + ' --forget';
+		r.passwordLogin.href = st.url;
+		if (!r.loginHelp.hidden) this.paintLoginResult(st, r.loginResult, this.loginBefore);
 		r.updated.textContent = whenText(st.updatedAt) + (st.days ? ', дней в расписании: ' + st.days : '');
 		r.next.textContent = nextText(st);
 		r.link.textContent = st.url;
@@ -367,6 +379,17 @@ return view.extend({
 		node.className = 'dn-note ' + cls;
 		node.textContent = text;
 		node.style.display = text ? '' : 'none';
+	},
+
+	paintLoginResult: function(st, node, before) {
+		var at = Date.parse(st.updatedAt);
+		var fresh = Number.isFinite(at) && (before === null || at > before);
+		if (st.syncing) return this.say(node, '', 'Роутер загружает данные…');
+		if (fresh && !st.needLogin && !st.error)
+			return this.say(node, 'ok', 'Вход подтверждён, дневник обновлён.');
+		if (st.needLogin)
+			return this.say(node, 'warn', 'Роутер ждёт входа через Госуслуги.');
+		this.say(node, '', 'Ждём свежих данных.');
 	},
 
 	doRefresh: function() {
@@ -570,6 +593,32 @@ return view.extend({
 		r.logout = E('button', { 'class': 'cbi-button cbi-button-negative', click: function() { return self.doLogout(); } }, 'Выйти из аккаунта');
 		r.restore = E('button', { 'class': 'cbi-button', style: 'display:none', click: function() { return self.doRestore(); } }, 'Вернуть прежний вход');
 		r.open = E('a', { 'class': 'cbi-button cbi-button-action', href: st.url, target: '_blank', rel: 'noopener' }, 'Открыть дневник');
+		r.loginCommand = E('code', { 'class': 'dn-login-command' });
+		r.loginWindows = E('code', { 'class': 'dn-login-command' });
+		r.loginResult = E('p', { 'class': 'dn-note', role: 'status' });
+		r.passwordLogin = E('a', { target: '_blank', rel: 'noopener', href: st.url }, 'Открыть страницу дневника');
+		var loginStart = E('button', { type: 'button', 'class': 'cbi-button', 'aria-expanded': 'false',
+			click: function() {
+				r.loginHelp.hidden = !r.loginHelp.hidden;
+				loginStart.setAttribute('aria-expanded', String(!r.loginHelp.hidden));
+				if (r.loginHelp.hidden) return;
+				var before = Date.parse(self.st.updatedAt);
+				self.loginBefore = Number.isFinite(before) ? before : null;
+				self.paintLoginResult(self.st, r.loginResult, self.loginBefore);
+			} }, 'Войти через Госуслуги с компьютера');
+		var loginMac = E('a', { 'class': 'cbi-button cbi-button-action', href: 'dnevnik-router-login://login',
+			click: function() { if (r.loginHelp.hidden) loginStart.click(); } }, 'Открыть помощник на Mac');
+		r.loginHelp = E('div', {}, [
+			E('p', { 'class': 'dn-hint' }, [
+				'Запустите команду в распакованной папке проекта. ',
+				E('a', { href: 'https://github.com/Rombaldo/dz-OpenWRT/archive/refs/heads/main.zip' }, 'Скачать проект')
+			]),
+			E('p', { 'class': 'dn-k' }, 'macOS и Linux'), r.loginCommand,
+			E('p', { 'class': 'dn-k' }, 'Windows'), r.loginWindows,
+			E('p', { 'class': 'dn-hint' }, 'Введите пароль и код только на официальной странице Госуслуг. Помощник передаст сеанс Дневник.ру на роутер по SSH.'),
+			r.loginResult
+		]);
+		r.loginHelp.hidden = true;
 		r.fpill = E('span', { 'class': 'dn-pill' }, '…');
 		r.fstate = E('p', { 'class': 'dn-v' }, '');
 		r.fnote = E('div', { 'class': 'dn-note', style: 'display:none' });
@@ -619,6 +668,15 @@ return view.extend({
 				]),
 				E('div', { 'class': 'dn-btns' }, [ r.open, r.refresh, r.check, r.updbtn, r.logout, r.restore ]),
 				r.note, r.updnote, r.news, r.progress
+			]),
+			E('section', { 'class': 'dn-card' }, [
+				E('h3', { 'class': 'dn-title' }, 'Вход в Дневник.ру'),
+				E('div', { 'class': 'dn-btns' }, [ loginMac, loginStart ]),
+				r.loginHelp,
+				E('details', { 'class': 'dn-hint' }, [
+					E('summary', {}, 'Логин и пароль Дневник.ру'),
+					E('p', {}, [ 'Для профилей, у которых работает отдельный пароль Дневник.ру. ', r.passwordLogin ])
+				])
 			]),
 			E('div', { 'class': 'dn-card' }, [
 				E('p', { 'class': 'dn-title' }, 'Версии из GitHub Releases'),
