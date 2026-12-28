@@ -45,8 +45,22 @@ else:
     code, body = auth.private_page(DATA, OUT_FILE, os.environ.get("HTTP_COOKIE"))
     if code == 200 and preview:
         import attachments
-        code, content_type, body = attachments.preview(json.loads(body), preview[0])
-        extra = "X-Content-Type-Options: nosniff\r\n"
+        import fcntl
+        # До завершения CGI удерживаем один из двух слотов. Файлы блокировок
+        # в /tmp пустые, сам документ никогда не записывается на диск.
+        for slot in range(2):
+            lock = open(os.path.join(os.path.dirname(OUT_FILE), f"preview-{slot}.lock"), "a")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock.close()
+                continue
+            code, content_type, body = attachments.preview(json.loads(body), preview[0])
+            break
+        else:
+            code = 429
+            body = json.dumps({"message": "Сейчас загружаются другие файлы. Повторите через минуту."}).encode()
+        extra = f"X-Content-Type-Options: nosniff\r\nContent-Length: {len(body)}\r\n"
     elif code == 200:
         import core
         status, state = core.homework_request(DATA)
@@ -69,4 +83,5 @@ else:
                     extra = "Set-Cookie: " + devices.dev_cookie_header(did, secure) + "\r\n"
             except Exception:
                 pass
-sys.stdout.buffer.write((auth.status_line(code) + "\r\nContent-Type: " + content_type + "\r\nCache-Control: no-store\r\n" + extra + "\r\n").encode("ascii") + body)
+sys.stdout.buffer.write((auth.status_line(code) + "\r\nContent-Type: " + content_type + "\r\nCache-Control: no-store\r\n" + extra + "\r\n").encode("ascii"))
+sys.stdout.buffer.write(body)

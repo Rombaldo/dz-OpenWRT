@@ -1,5 +1,4 @@
 import io
-import json
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -22,33 +21,42 @@ class AttachmentTests(unittest.TestCase):
     def page(self, kind, url="https://files.dnevnik.ru/example", size=100):
         return {"days": [{"date": "2026-12-27", "lessons": [{"files": [{"ext": kind, "url": url, "size": size}]}]}]}
 
-    def test_docx_returns_main_xml_only(self):
+    def test_docx_returns_original_archive_with_styles(self):
         xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
             <w:p><w:r><w:t>Задание</w:t></w:r></w:p>
             <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Срок</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
             </w:body></w:document>"""
-        raw = office_file({"word/document.xml": xml, "word/extra.xml": "<extra/>"})
+        raw = office_file({"word/document.xml": xml, "word/styles.xml": "<extra/>"})
         with patch.object(attachments, "download", return_value=raw):
             code, mime, body = attachments.preview(self.page("docx"), self.KEY)
         self.assertEqual(code, 200)
-        self.assertTrue(mime.startswith("application/json"))
-        self.assertEqual(json.loads(body)["parts"], {"word/document.xml": xml})
+        self.assertEqual(mime, attachments.OFFICE_TYPES["docx"])
+        self.assertEqual(body, raw)
 
-    def test_pptx_keeps_slide_order_information_and_ignores_other_members(self):
+    def test_pptx_keeps_slides_relationships_and_media(self):
         raw = office_file({
             "ppt/presentation.xml": "<presentation/>",
             "ppt/_rels/presentation.xml.rels": "<relationships/>",
             "ppt/slides/slide1.xml": "<slide/>",
             "ppt/media/image1.jpg": "ignored",
         })
-        self.assertEqual(set(attachments.office_parts(raw, "pptx")), {
-            "ppt/presentation.xml", "ppt/_rels/presentation.xml.rels", "ppt/slides/slide1.xml",
-        })
+        with patch.object(attachments, "download", return_value=raw):
+            self.assertEqual(attachments.preview(self.page("pptx"), self.KEY),
+                             (200, attachments.OFFICE_TYPES["pptx"], raw))
+
+    def test_office_limits_cover_media_and_relationships(self):
+        raw = office_file({"word/document.xml": "<w/>", "word/media/a.png": bytes(4096)})
+        with patch.object(attachments, "MAX_EXPANDED", 2048), patch.object(attachments, "download", return_value=raw):
+            self.assertEqual(attachments.preview(self.page("docx"), self.KEY)[0], 413)
+        for part in ["../bad.xml", "word/_rels/document.xml.rels"]:
+            raw = office_file({"word/document.xml": "<w/>", part: "<!DOCTYPE a><a/>".encode("utf-16")})
+            with self.assertRaises(ValueError):
+                attachments.check_office(raw, "docx")
 
     def test_office_preview_rejects_doctype(self):
         raw = office_file({"word/document.xml": "<!DOCTYPE a><a/>"})
         with self.assertRaises(ValueError):
-            attachments.office_parts(raw, "docx")
+            attachments.check_office(raw, "docx")
 
     def test_proxy_only_opens_known_attachments_and_rejects_external_redirects(self):
         with patch.object(attachments, "download") as download:

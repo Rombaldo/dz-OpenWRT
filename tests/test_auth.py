@@ -398,6 +398,17 @@ class RouterCgiTests(unittest.TestCase):
         self.assertNotIn("СЕКРЕТНОЕ-ИМЯ", body)
         self.assertIn("X-Content-Type-Options: nosniff", headers)
 
+    def test_attachment_preview_concurrency_limit(self):
+        import fcntl
+        query = {"QUERY_STRING": "preview=2026-11-12%7C0%7C0"}
+        with (self.out.parent / "preview-0.lock").open("a") as first, (self.out.parent / "preview-1.lock").open("a") as second:
+            fcntl.flock(first, fcntl.LOCK_EX)
+            fcntl.flock(second, fcntl.LOCK_EX)
+            code, body, _, _ = self.cgi("data.cgi", method="GET", extra=query)
+            self.assertEqual(code, 429)
+            self.assertIn("другие файлы", json.loads(body)["message"])
+        self.assertEqual(self.cgi("data.cgi", method="GET", extra=query)[0], 404)
+
     def test_data_cgi_refuses_writes_and_missing_file(self):
         self.assertEqual(self.cgi("data.cgi", method="POST")[0], 405)
         self.out.unlink()

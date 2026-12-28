@@ -10,8 +10,13 @@ from urllib.parse import urlsplit
 from core import make_ssl_context, trusted_link
 
 
-MAX_FILE = 8 * 1024 * 1024
-MAX_XML = 2 * 1024 * 1024
+MAX_FILE = 24 * 1024 * 1024
+MAX_EXPANDED = 96 * 1024 * 1024
+MAX_XML = 16 * 1024 * 1024
+OFFICE_TYPES = {
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
 
 
 def allowed_url(url):
@@ -31,35 +36,39 @@ class AttachmentRedirect(urllib.request.HTTPRedirectHandler):
 
 def download(url):
     opener = urllib.request.build_opener(AttachmentRedirect(), urllib.request.HTTPSHandler(context=make_ssl_context()))
-    with opener.open(url, timeout=12) as response:
+    with opener.open(url, timeout=25) as response:
         raw = response.read(MAX_FILE + 1)
     if len(raw) > MAX_FILE:
         raise OverflowError
     return raw
 
 
-def office_parts(raw, kind):
-    """Достаёт только нужные XML-части. XML разбирает браузер, на OpenWrt модуль не нужен."""
+def check_office(raw, kind):
+    """Проверяем контейнер без распаковки медиа и без записи на диск."""
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        names = ["word/document.xml"] if kind == "docx" else ["ppt/presentation.xml", "ppt/_rels/presentation.xml.rels"]
-        if kind == "pptx":
-            names.extend(name for name in archive.namelist() if re.fullmatch(r"ppt/slides/slide[0-9]+\.xml", name))
-        parts = [archive.getinfo(name) for name in names]
-        if len(parts) > 102 or sum(info.file_size for info in parts) > MAX_XML:
+        parts = archive.infolist()
+        if len(parts) > 4096 or sum(info.file_size for info in parts) > MAX_EXPANDED:
             raise OverflowError
-        result = {}
+        archive.getinfo("word/document.xml" if kind == "docx" else "ppt/presentation.xml")
+        names = set()
         for info in parts:
-            content = archive.read(info)
-            encoding = "utf-16" if content.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
-            xml = content.decode(encoding)
-            if "<!DOCTYPE" in xml or "<!ENTITY" in xml:
+            name = info.filename
+            if (name in names or name.startswith("/") or ".." in name.split("/")
+                    or "\\" in name or info.flag_bits & 1):
+                raise ValueError("invalid Office archive")
+            names.add(name)
+            if not name.lower().endswith((".xml", ".rels")):
+                continue
+            if info.file_size > MAX_XML:
+                raise OverflowError
+            # Нулевые байты могут разделять буквы в UTF-16/32.
+            xml = archive.read(info).replace(b"\0", b"")
+            if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
                 raise ValueError("unsupported XML")
-            result[info.filename] = xml
-        return result
 
 
 def preview(payload, key):
-    """По позиции вложения из открытого дневника возвращает PDF или безопасные для разбора части Office."""
+    """По позиции вложения из открытого дневника возвращает оригинальные байты для изолированного просмотрщика."""
     def error(code, message):
         return code, "application/json; charset=utf-8", json.dumps({"message": message}, ensure_ascii=False).encode()
 
@@ -79,12 +88,12 @@ def preview(payload, key):
             raise OverflowError
         raw = download(url)
         if kind == "pdf":
-            if not raw.startswith(b"%PDF-"):
+            if not raw[:1024].lstrip(b" \t\n\r\0").startswith(b"%PDF-"):
                 return error(502, "Источник не вернул PDF. Попробуйте открыть оригинал.")
             return 200, "application/pdf", raw
-        parts = office_parts(raw, kind)
-        return 200, "application/json; charset=utf-8", json.dumps({"parts": parts}, ensure_ascii=False).encode()
+        check_office(raw, kind)
+        return 200, OFFICE_TYPES[kind], raw
     except OverflowError:
-        return error(413, "Файл слишком большой для предпросмотра. Откройте оригинал.")
+        return error(413, "Файл слишком большой для просмотра. Лимит — 24 МБ, после распаковки — 96 МБ. Откройте оригинал.")
     except (OSError, EOFError, ValueError, KeyError, RuntimeError, HTTPException, zipfile.BadZipFile):
         return error(502, "Предпросмотр недоступен. Попробуйте открыть оригинал.")

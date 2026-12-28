@@ -30,26 +30,6 @@ class RatingUiTests(MarksUiBase):
         page.wait_for_function("document.querySelector('.important-marks .rstrip').scrollLeft > 0")
         self.assertEqual(self.errors, [])
 
-    def test_docx_opens_inside_the_diary_and_escapes_text(self):
-        data = page_data()
-        day = next(day for day in data["days"] if day["lessons"])
-        day["lessons"][0]["files"] = [{"name": "План", "ext": "docx", "size": 20,
-                                      "url": "https://files.dnevnik.ru/example"}]
-        page = self.open(data=data, tab="plan")
-        xml = """<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
-            <w:p><w:r><w:t>&lt;script&gt;План&lt;/script&gt;</w:t></w:r></w:p>
-            <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Задание</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
-            </w:body></w:document>"""
-        page.route("**/cgi-bin/data?preview=*", lambda route: route.fulfill(json={"parts": {"word/document.xml": xml}}))
-        page.get_by_text("План.docx", exact=True).click()
-        preview = page.locator("#screen .document-preview")
-        self.assertEqual(preview.locator(".document-section p").inner_text(), "<script>План</script>")
-        self.assertEqual(preview.locator("td").inner_text(), "Задание")
-        self.assertEqual(preview.locator("script").count(), 0)
-        page.locator("[data-scr-back]").click()
-        page.wait_for_selector("#screen .document-preview", state="hidden")
-        self.assertEqual(self.errors, [])
-
     def test_home_has_a_strip_of_latest_marks_with_short_labels(self):
         data = page_data()
         page = self.open(data=data, tab="hw")

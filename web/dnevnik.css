@@ -1305,15 +1305,22 @@
   }
   .important-rating .rating-saved-summary b { margin-inline-end: 4px; }
   .important-rating .rating-saved-summary .rating-saved-date { display: inline; }
-  .document-preview { padding: 8px 0 24px; color: var(--original-text); }
-  .document-original { display: inline-block; padding: 10px 0; color: var(--original-blue); }
-  .document-pdf { display: block; width: 100%; height: max(360px, calc(var(--app-viewport-height) - 125px)); border: 0; }
-  .document-section { padding: 16px; margin-block: 8px; border-radius: 12px; background: var(--original-surface); overflow-wrap: anywhere; }
-  .document-section h2 { margin: 0 0 10px; font-size: var(--text-title); }
-  .document-section p { margin: 0 0 .7em; white-space: pre-wrap; }
-  .document-table { overflow-x: auto; margin-block: 8px; }
-  .document-table table { border-collapse: collapse; }
-  .document-table td { border: 1px solid var(--line); padding: 6px 10px; }
+  .scr.scr-file { display: flex; flex-direction: column; padding: 0 0 env(safe-area-inset-bottom); background: var(--original-surface); }
+  .scr.scr-file > * { width: 100%; max-width: none; }
+  .scr-file .scr-top { padding: 6px 12px; }
+  .scr-file .scr-title h1 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .document-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; color: var(--original-text); }
+  .reader-tools, .reader-controls:not([hidden]) { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .reader-tools { padding: 0 6px 4px; gap: 0 clamp(4px, 2vw, 24px); border-bottom: 1px solid var(--line); }
+  .reader-controls button { border: 0; background: transparent; color: var(--original-blue); font: inherit; font-size: 24px; min-width: 38px; min-height: 42px; padding: 2px; border-radius: 9px; }
+  .reader-controls button:disabled { opacity: .35; }
+  .reader-controls button:active { background: var(--bg); }
+  .reader-controls [data-reader=fit], .reader-page { font-size: 14px; min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+  .reader-controls [data-reader=next] { margin-right: 6px; }
+  .document-original { padding: 10px 2px; color: var(--original-blue); font-size: 14px; white-space: nowrap; }
+  .document-preview [role=status] { margin: auto; padding: 22px; text-align: center; }
+  .document-preview iframe { width: 100%; border: 0; flex: 1; min-height: 0; background: var(--bg); }
+  .document-preview [role=status]:not([hidden]) + iframe { visibility: hidden; position: absolute; inset: 0; height: 100%; }
 
   @media (min-width: 1024px) {
     body.android-screen #main, body.important-screen #main { width: 100%; max-width: none; }

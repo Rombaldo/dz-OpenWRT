@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-@@READER_NONCE@@' blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>Просмотр вложения</title>
+<style>
+  body { margin: 0; padding: 8px; }
+  #sheet { margin: 0 auto; background: white; box-shadow: 0 2px 6px #0002; }
+  canvas { display: block; width: 100%; }
+  #sheet .docx-wrapper { padding: 0; display: block; background: white; }
+  #sheet .docx-wrapper > section.docx { margin: 0; box-shadow: none; }
+</style>
+</head>
+<body>
+<div id="sheet"></div>
+<script nonce="@@READER_NONCE@@">
+"use strict";
+// Изолированный iframe без доступа к странице дневника, cookies и сети.
+const sheet = document.getElementById("sheet");
+const moduleURL = source => URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+const available = () => Math.max(100, document.documentElement.clientWidth - 16);
+document.addEventListener("click", e => {
+  if (e.target.closest?.("a")) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+
+async function word(file, lib) {
+  await import(moduleURL(lib.zip));
+  await import(moduleURL(lib.main));
+  await docx.renderAsync(file, sheet, sheet, {
+    renderAltChunks: false, ignoreLastRenderedPageBreak: false, useBase64URL: true,
+  });
+  const pages = Array.from(sheet.querySelectorAll(".docx-wrapper > section.docx"));
+  return {
+    total: pages.length,
+    show(index, scale) {
+      pages.forEach((element, n) => { element.style.display = n === index ? "" : "none"; });
+      const page = pages[index];
+      if (!page.style.width) page.style.width = "210mm";
+      const width = Math.max(page.offsetWidth, page.scrollWidth);
+      const target = Math.min(available(), 1050) * scale;
+      sheet.style.width = width + "px";
+      sheet.style.zoom = target / width;
+    },
+  };
+}
+
+async function slides(file, lib) {
+  const { PptxViewer, RECOMMENDED_ZIP_LIMITS } = await import(moduleURL(lib.main));
+  const viewer = await PptxViewer.open(file, sheet, {
+    renderMode: "slide", zipLimits: RECOMMENDED_ZIP_LIMITS, lazyMedia: true, lazySlides: true,
+    externalMedia: "block", pdfjs: false,
+  });
+  return {
+    total: viewer.slideCount,
+    async show(index, scale) {
+      const width = Math.min(available(), (innerHeight - 16) * viewer.slideWidth / viewer.slideHeight);
+      sheet.style.width = Math.floor(width * scale) + "px";
+      if (viewer.currentSlideIndex !== index) await viewer.renderSlide(index);
+    },
+  };
+}
+
+async function pdf(file, lib) {
+  const pdfjs = await import(moduleURL(lib.main));
+  pdfjs.GlobalWorkerOptions.workerSrc = moduleURL(lib.worker);
+  // Шрифты и декодеры сканированных страниц тоже входят в локальный пакет.
+  class Resources {
+    async fetch({ filename }) {
+      if (!Object.hasOwn(lib.resources, filename)) throw new Error("Missing resource");
+      return Uint8Array.from(atob(lib.resources[filename]), c => c.charCodeAt(0));
+    }
+  }
+  const doc = await pdfjs.getDocument({
+    data: new Uint8Array(file), BinaryDataFactory: Resources, useWorkerFetch: false,
+    isEvalSupported: false, enableXfa: false, maxImageSize: 32000000,
+  }).promise;
+  return {
+    total: doc.numPages,
+    async show(index, scale) {
+      const page = await doc.getPage(index + 1);
+      const size = page.getViewport({ scale: 1 });
+      const width = Math.min(available(), 1100) * scale;
+      // Ограничиваем память под один холст при увеличении на телефоне.
+      const ratio = Math.min(width * (devicePixelRatio || 1) / size.width,
+        Math.sqrt(6000000 / (size.width * size.height)), 4096 / Math.max(size.width, size.height));
+      const viewport = page.getViewport({ scale: ratio });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      canvas.setAttribute("aria-label", "Страница " + (index + 1));
+      await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport }).promise;
+      sheet.style.width = width + "px";
+      sheet.replaceChildren(canvas);
+      page.cleanup();
+    },
+  };
+}
+
+window.addEventListener("message", async event => {
+  if (location.href !== "about:srcdoc" || self.origin !== "null" ||
+      event.source !== parent || parent === window || !event.ports.length) return;
+  const port = event.ports[0];
+  const fail = error => port.postMessage({ error: true, password: error.name === "PasswordException" });
+  try {
+    const { kind, file, bundle } = event.data;
+    const stream = new Blob([bundle]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const lib = await new Response(stream).json();
+    const view = await ({ docx: word, pptx: slides, pdf })[kind](file, lib);
+    if (!view.total) throw new Error("Empty document");
+    let page = 1, zoom = 100, pending = false, drawing = false;
+    async function draw(action) {
+      if (action === "prev" || action === "next") {
+        page = Math.max(1, Math.min(view.total, page + (action === "prev" ? -1 : 1)));
+        window.scrollTo(0, 0);
+      } else if (action === "fit") zoom = 100;
+      else if (action === "in" || action === "out") zoom = Math.max(50, Math.min(300, zoom + (action === "in" ? 25 : -25)));
+      if (drawing) { pending = true; return; }
+      drawing = true;
+      try {
+        do {
+          pending = false;
+          await view.show(page - 1, zoom / 100);
+        } while (pending);
+        port.postMessage({ page, zoom, total: view.total });
+      } catch (error) { fail(error); }
+      finally { drawing = false; }
+    }
+    port.onmessage = e => draw(e.data);
+    let timer;
+    window.addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(draw, 120); });
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") draw(e.key === "ArrowRight" ? "next" : "prev");
+    });
+    let x, y;
+    window.addEventListener("touchstart", e => {
+      x = e.touches.length === 1 ? e.touches[0].clientX : null;
+      y = e.touches[0].clientY;
+    }, { passive: true });
+    window.addEventListener("touchend", e => {
+      if (x == null || zoom > 100 || document.documentElement.scrollWidth > innerWidth + 2) return;
+      const dx = e.changedTouches[0].clientX - x;
+      if (Math.abs(dx) > 65 && Math.abs(dx) > 2 * Math.abs(e.changedTouches[0].clientY - y)) draw(dx < 0 ? "next" : "prev");
+    }, { passive: true });
+    await draw();
+  } catch (error) { fail(error); }
+}, { once: true });
+</script>
+</body>
+</html>
