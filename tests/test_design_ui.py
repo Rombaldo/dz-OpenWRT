@@ -161,14 +161,15 @@ class MotionTests(MarksUiBase):
         page.locator('nav [data-tab="profile"]').click()
         for kind, title in (
             ("notifications", "Уведомления"), ("accounts", "Связанные аккаунты"),
-            ("qr", "QR-код для входа"), ("support", "Поддержка"),
-            ("restore", "Восстановить подписку"), ("pro", "ПРО-подписка"),
         ):
             with self.subTest(section=kind):
                 page.locator(f'[data-profile-section="{kind}"]').click()
                 self.assertEqual(page.locator("#screen h1").inner_text(), title)
                 page.locator("#screen [data-scr-back]").click()
                 page.locator("#screen h1").wait_for(state="hidden")
+        for removed in ("Базовая версия", "Получить доступ к ПРО-подписке", "QR-код для входа",
+                        "Поддержка", "Политика конфиденциальности", "Восстановить подписку"):
+            self.assertNotIn(removed, page.locator("#main").inner_text())
         page.locator("[data-profile-settings]").click()
         page.get_by_role("heading", name="Настройки и темная тема", exact=True).wait_for()
         page.go_back()

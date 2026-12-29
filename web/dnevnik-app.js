@@ -125,9 +125,10 @@ const store = {
 
 // ---------- Настройки (хранятся на самом устройстве, у каждого телефона свои) ----------
 const DEFAULTS = { theme: "auto", scale: 1, swipe: true, hwMode: "feed", showPast: false, teachers: true, showRating: true,
-  showImportantRating: false, showSavedRating: true, startTab: "hw" };
+  showImportantRating: false, showSavedRating: true, showRecentAverage: false, schoolShift: "calendar", startTab: "hw" };
 const CHOICES = {
   theme: ["auto", "light", "dark"], scale: [0.8, 0.9, 1, 1.1, 1.2], hwMode: ["feed", "pages"], startTab: ["hw", "marks", "plan", "homework"],
+  schoolShift: ["calendar", "first", "second"],
 };
 function loadSettings() {
   let raw = store.get("settings", {});
@@ -151,6 +152,7 @@ function setSetting(key, value) {
   store.set("settings", settings);
   applySettings();
   if (key === "showPast") showPast = value;
+  if (key === "schoolShift") resetSchedulePosition();
 }
 applySettings();
 tab = settings.startTab;
@@ -159,8 +161,8 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0
 const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const todayIso = () => iso(new Date());
 const dayName = (s) => { const d = parse(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-function rel(s) {
-  const diff = Math.round((parse(s) - parse(todayIso())) / 864e5);
+function rel(s, today = todayIso()) {
+  const diff = Math.round((parse(s) - parse(today)) / 864e5);
   return diff === 0 ? "Сегодня" : diff === 1 ? "Завтра" : diff === -1 ? "Вчера" : null;
 }
 const noHw = (t) => !t || /^(без\s+(домашнего\s+)?задани[яе]\.?|нет\s+домашнего\s+задания\.?|-|—)$/i.test(t.trim());
@@ -317,7 +319,7 @@ async function finishLogout() {                      // второе подтв�
   confirmStep = 0;
   try { localStorage.removeItem("cache"); } catch {}
   forgetHomework();
-  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; savedDiaryPosition = null; clearScreens(); markKey = null;
+  showSetup = false; showSettings = false; marksView = "now"; yearIdx = 0; attDay = null; planView = "days"; planHomeworkOnly = false; resetSchedulePosition(); clearScreens(); markKey = null;
   setupMsg = { ok: true, text: r.message || "Вы вышли из аккаунта." };
   data = null;
   await load();
@@ -419,15 +421,19 @@ function render() {
   const position = diaryPosition($(".schedule-feed")) || savedDiaryPosition;
   const recentPosition = $(".important-marks .rstrip")?.scrollLeft || 0;
   $("#main").innerHTML = (showSetup && !setupWait ? "" : statusBanner()) + body + (data?.version ? `<div class="ver">Мой дневник · версия ${esc(data.version)}</div>` : "");
+  renderedScheduleDay = scheduleDayKey();
   bindImportantDays();
   bindRecentMarks(recentPosition);
   const feed = $(".schedule-feed");
   if (feed) {
-    const day = position && Array.from(feed.children).find((entry) => entry.dataset.date === position.date);
+    const focus = $("#schedule-focus");
+    const day = position && (!position.atFocus || position.date === focus?.dataset.date) &&
+      Array.from(feed.children).find((entry) => entry.dataset.date === position.date);
     if (day) feed.scrollTop = day.offsetTop + position.offset;
     else scrollScheduleToToday();
     updateScheduleToday(feed);
     feed.addEventListener("scroll", () => updateScheduleToday(feed), { passive: true });
+    savedDiaryPosition = diaryPosition(feed);
   }
   renderScreen();
   if (playIn) countUp($("#main"));
@@ -702,7 +708,7 @@ async function passLogout() {                      // выйти на этом �
 
 // ---------- Экран «Настройки» ----------
 const setSeg = (key, items) => `<div class="seg">${items.map(([v, label]) =>
-  `<button class="${settings[key] === v ? "on" : ""}" data-set="${key}" data-val="${esc(v)}">${esc(label)}</button>`).join("")}</div>`;
+  `<button type="button" class="${settings[key] === v ? "on" : ""}" aria-pressed="${settings[key] === v}" data-set="${key}" data-val="${esc(v)}">${esc(label)}</button>`).join("")}</div>`;
 const setSwitch = (key, label, hint = "") => `<div class="setrow"><div class="lbl">${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ""}</div>
   <button class="sw" role="switch" aria-checked="${settings[key]}" aria-label="${esc(label)}" data-flip="${key}"></button></div>`;
 function settingsView() {
@@ -720,6 +726,8 @@ function settingsView() {
     <div class="set-card"><h2>Рейтинг</h2>
       ${setSwitch("showImportantRating", "Показывать рейтинг во «Важном»")}
       ${setSwitch("showSavedRating", "Показывать последнее доступное место", "Если Дневник.ру не вернул свежее место.")}</div>
+    <div class="set-card"><h2>Последние оценки</h2>
+      ${setSwitch("showRecentAverage", "Показывать средний балл в карточках", "Средний балл по предмету за период, к которому относится оценка.")}</div>
     <div class="set-card"><h2>Размер текста и кнопок</h2><p class="hint">Один размер на всех экранах: домашка, оценки и расписание.</p>
       ${setSeg("scale", [[0.8, "Мини"], [0.9, "Мелко"], [1, "Обычно"], [1.1, "Крупно"], [1.2, "Очень"]])}</div>
     <div class="set-card"><h2>Листание дней</h2>
@@ -728,6 +736,9 @@ function settingsView() {
       ${setSeg("hwMode", [["feed", "Лентой"], ["pages", "По одному дню"]])}
       ${setSwitch("showPast", "Прошлые дни сразу открыты", "Только для ленты: над сегодняшним днём видны прошлые.")}</div>
     <div class="set-card"><h2>Расписание</h2>
+      <h3>Как определять сегодняшний день</h3>
+      ${setSeg("schoolShift", [["calendar", "По календарю"], ["first", "Первая смена"], ["second", "Вторая смена"]])}
+      <p class="hint">Во «Важном» и «Дневнике» первая смена переключается на следующий учебный день в 13:00, вторая — в 18:00 по времени устройства.</p>
       ${setSwitch("teachers", "Учителя рядом с уроками", "Фамилия и инициалы под названием урока.")}${Object.values(data?.teachers || {}).some((entries) => entries.length) ? '<button class="setbtn" type="button" data-pview="teachers">Учителя</button>' : ""}</div>
     <div class="set-card"><h2>Что открывать при запуске</h2>${setSeg("startTab", [["hw", "Важное"], ["plan", "Дневник"], ["marks", "Оценки"], ["homework", "Домашка"]])}</div>
     <div class="set-card"><h2>Порядок</h2>

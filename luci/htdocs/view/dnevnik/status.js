@@ -28,15 +28,19 @@ var call = {
 };
 
 var STYLE =
-	'.dn{max-width:780px;--dn-line:rgba(128,128,128,.35);--dn-soft:rgba(128,128,128,.12);--dn-muted:#777;--dn-ok:#2e7d32;--dn-warn:#b26a00;--dn-bad:#c62828}' +
-	'.dn-card{border:1px solid var(--dn-line);border-radius:12px;padding:16px 20px;margin-bottom:14px}' +
+	'.dn{max-width:1120px;--dn-line:rgba(128,128,128,.35);--dn-soft:rgba(128,128,128,.12);--dn-muted:inherit;--dn-ok:#2e7d32;--dn-warn:#b26a00;--dn-bad:#c62828}' +
+	'.dn-card{min-width:0;border:1px solid var(--dn-line);border-radius:12px;padding:16px clamp(12px,2vw,20px);margin-bottom:14px}' +
 	'.dn-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}' +
 	'.dn-title{font-size:18px;font-weight:600;margin:0}' +
+	'.dn-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:0 14px;align-items:start}' +
 	'.dn-pill{font-size:12px;padding:3px 10px;border-radius:8px;white-space:nowrap;background:var(--dn-soft)}' +
 	'.dn-pill.ok{color:var(--dn-ok)}.dn-pill.warn{color:var(--dn-warn)}.dn-pill.bad{color:var(--dn-bad)}' +
-	'.dn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 20px}' +
+	'.dn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px 20px}' +
 	'.dn-k{color:var(--dn-muted);font-size:12px;margin:0}.dn-v{font-size:14px;margin:0;overflow-wrap:anywhere}' +
 	'.dn-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}' +
+	'.dn-btns>button,.dn-btns>a{height:auto;max-width:100%;white-space:normal}' +
+	'.dn-release-controls{align-items:center}.dn-release-controls select{flex:1 1 11rem;min-width:0;max-width:100%}' +
+	'.dn-release-details{white-space:pre-line;overflow-wrap:anywhere}' +
 	'.dn-note{font-size:13px;padding:10px 12px;border-radius:8px;background:var(--dn-soft);margin:12px 0 0}' +
 	'.dn-note.ok{color:var(--dn-ok)}.dn-note.warn{color:var(--dn-warn)}.dn-note.bad{color:var(--dn-bad)}' +
 	'.dn-bar{height:10px;border-radius:6px;background:var(--dn-soft);overflow:hidden;margin:12px 0 6px}' +
@@ -425,7 +429,8 @@ return view.extend({
 	loadReleases: function() {
 		var self = this, r = this.refs;
 		r.releaseLoad.disabled = true;
-		r.releasePicker.hidden = true;
+		var selected = r.releaseSelect.value;
+		this.paintReleaseChoice();
 		this.say(r.releaseNote, '', 'Получаю список GitHub Releases…');
 		return call.releases().then(function(res) {
 			if (!res.ok) return self.say(r.releaseNote, 'warn', res.message);
@@ -437,14 +442,16 @@ return view.extend({
 				option.disabled = !item.compatible;
 				r.releaseSelect.appendChild(option);
 			});
-			if (self.releases.some(function(item) { return item.tag === 'v' + res.current && item.compatible; }))
-				r.releaseSelect.value = 'v' + res.current;
-			r.releasePicker.hidden = false;
-			self.paintReleaseChoice();
+			var preferred = selected || 'v' + res.current;
+			if (self.releases.some(function(item) { return item.tag === preferred && item.compatible; }))
+				r.releaseSelect.value = preferred;
 			self.say(r.releaseNote, '', self.releases.length ? '' : 'Опубликованных версий пока нет.');
 		}).catch(function() {
 			self.say(r.releaseNote, 'warn', 'Не удалось получить список GitHub Releases.');
-		}).finally(function() { r.releaseLoad.disabled = false; });
+		}).finally(function() {
+			r.releaseLoad.disabled = false;
+			self.paintReleaseChoice();
+		});
 	},
 
 	releaseAction: function(tag) {
@@ -460,8 +467,8 @@ return view.extend({
 	paintReleaseChoice: function() {
 		var r = this.refs, selected = r.releaseSelect.value;
 		var item = (this.releases || []).find(function(release) { return release.tag === selected; });
-		var current = this.st && this.st.version, busy = !!(this.st && this.st.updating);
-		r.releaseSelect.disabled = busy;
+		var current = this.st && this.st.version, busy = r.releaseLoad.disabled || !!(this.st && this.st.updating);
+		r.releaseSelect.disabled = busy || !(this.releases || []).length;
 		r.releaseApply.disabled = busy || !item || !item.compatible || selected === 'v' + current;
 		r.releaseApply.textContent = item && selected !== 'v' + current ? this.releaseAction(selected) + ' до ' + selected : 'Установить версию';
 		r.releaseDetails.textContent = item ? item.notes || '' : '';
@@ -569,36 +576,36 @@ return view.extend({
 		});
 	},
 
-	render: function(data) {
-		var self = this, st = data[0], text = (data[1] && data[1].text) || 'Журнал пока пуст.', r = this.refs = {};
-		var kv = function(key, node) { return E('div', {}, [ E('p', { 'class': 'dn-k' }, key), node ]); };
-		var val = function(name) { return (r[name] = E('p', { 'class': 'dn-v' }, '—')); };
-
-		r.pill = E('span', { 'class': 'dn-pill' }, '…');
-		r.link = E('a', { href: '#', target: '_blank', rel: 'noopener' }, '');
-		r.link2 = E('a', { href: '#', target: '_blank', rel: 'noopener' }, '');
-		r.note = E('div', { 'class': 'dn-note', style: 'display:none' });
+	versionCard: function() {
+		var self = this, r = this.refs;
 		r.updnote = E('div', { 'class': 'dn-note', style: 'display:none' });
 		r.news = E('div', { 'class': 'dn-news', style: 'display:none' });
 		r.fill = E('div', { 'class': 'dn-fill' });
 		r.bartext = E('p', { 'class': 'dn-bartext' });
 		r.progress = E('div', { style: 'display:none' }, [ E('div', { 'class': 'dn-bar' }, [ r.fill ]), r.bartext ]);
-		r.savenote = E('div', { 'class': 'dn-note', style: 'display:none' });
-		r.refresh = E('button', { 'class': 'cbi-button cbi-button-action', click: function() { return self.doRefresh(); } }, 'Обновить сейчас');
 		r.check = E('button', { 'class': 'cbi-button', click: function() { return self.doCheck(); } }, 'Проверить новую версию');
 		r.updbtn = E('button', { 'class': 'cbi-button cbi-button-apply', style: 'display:none', click: function() { return self.doUpdate(); } }, 'Обновить');
-		r.releaseNote = E('div', { 'class': 'dn-note', style: 'display:none' });
+		r.releaseNote = E('div', { 'class': 'dn-note', role: 'status', style: 'display:none' });
 		r.releaseLoad = E('button', { 'class': 'cbi-button', type: 'button', click: function() { return self.loadReleases(); } }, 'Загрузить версии с GitHub');
 		r.releaseSelect = E('select', { 'class': 'cbi-input-select', 'aria-label': 'Версия GitHub', change: function() { self.paintReleaseChoice(); } },
-			[ E('option', { value: '' }, 'Выберите версию') ]);
+			[ E('option', { value: '' }, 'Загрузите список версий') ]);
 		r.releaseApply = E('button', { 'class': 'cbi-button cbi-button-apply', type: 'button', disabled: true,
 			click: function() { if (!r.releaseApply.disabled) return self.doUpdate(r.releaseSelect.value); } }, 'Установить версию');
-		r.releaseDetails = E('p', { 'class': 'dn-hint' });
-		r.releasePicker = E('div', {}, [ E('div', { 'class': 'dn-btns' }, [ r.releaseSelect, r.releaseApply ]), r.releaseDetails ]);
-		r.releasePicker.hidden = true;
+		r.releaseDetails = E('p', { 'class': 'dn-hint dn-release-details', 'aria-live': 'polite' });
+		return E('section', { 'class': 'dn-card', 'aria-labelledby': 'dn-versions-title' }, [
+			E('h3', { id: 'dn-versions-title', 'class': 'dn-title' }, 'Версии из GitHub Releases'),
+			E('p', { 'class': 'dn-hint' }, 'Можно обновиться или откатиться с сохранением данных и настроек.'),
+			E('div', { 'class': 'dn-btns dn-release-controls' }, [ r.releaseSelect, r.releaseLoad, r.releaseApply ]),
+			r.releaseDetails, r.releaseNote,
+			E('div', { 'class': 'dn-btns' }, [ r.check, r.updbtn ]),
+			r.updnote, r.news, r.progress
+		]);
+	},
+
+	loginCard: function(st) {
+		var self = this, r = this.refs;
 		r.logout = E('button', { 'class': 'cbi-button cbi-button-negative', click: function() { return self.doLogout(); } }, 'Выйти из аккаунта');
 		r.restore = E('button', { 'class': 'cbi-button', style: 'display:none', click: function() { return self.doRestore(); } }, 'Вернуть прежний вход');
-		r.open = E('a', { 'class': 'cbi-button cbi-button-action', href: st.url, target: '_blank', rel: 'noopener' }, 'Открыть дневник');
 		r.loginResult = E('p', { 'class': 'dn-note', role: 'status' });
 		r.loginDownloadNote = E('p', { 'class': 'dn-note', role: 'status', style: 'display:none' });
 		r.loginCode = E('input', { 'class': 'cbi-input-text', readonly: 'readonly', 'aria-label': 'Код подключения',
@@ -617,7 +624,7 @@ return view.extend({
 		r.loginCodeBox = E('div', {}, [ r.loginCode, copy ]);
 		r.loginCodeBox.hidden = true;
 		r.passwordLogin = E('a', { target: '_blank', rel: 'noopener', href: st.url }, 'Открыть страницу дневника');
-		var loginStart = E('button', { type: 'button', 'class': 'cbi-button', 'aria-expanded': 'false',
+		var loginStart = E('button', { type: 'button', 'class': 'cbi-button', 'aria-expanded': 'false', 'aria-controls': 'dn-computer-login',
 			click: function() {
 				r.loginHelp.hidden = !r.loginHelp.hidden;
 				loginStart.setAttribute('aria-expanded', String(!r.loginHelp.hidden));
@@ -643,7 +650,7 @@ return view.extend({
 				' Вставьте код подключения из этого раздела и войдите в открывшемся браузере.';
 		}
 		showLauncher(system.value);
-		r.loginHelp = E('div', {}, [
+		r.loginHelp = E('div', { id: 'dn-computer-login' }, [
 			E('div', { 'class': 'dn-btns' }, [ system, helperArchive ]),
 			launcherHint,
 			E('p', { 'class': 'dn-hint' }, 'На компьютере нужны Python 3 и доступ к роутеру по SSH. Код копируйте только из своей LuCI в доверенной сети.'),
@@ -651,6 +658,30 @@ return view.extend({
 			r.loginResult
 		]);
 		r.loginHelp.hidden = true;
+		return E('section', { 'class': 'dn-card', 'aria-labelledby': 'dn-login-title' }, [
+			E('h3', { id: 'dn-login-title', 'class': 'dn-title' }, 'Вход в Дневник.ру'),
+			E('div', { 'class': 'dn-btns' }, [ loginMac, loginStart ]),
+			r.loginHelp,
+			E('details', { 'class': 'dn-hint' }, [
+				E('summary', {}, 'Логин и пароль Дневник.ру'),
+				E('p', {}, [ 'Для профилей, у которых работает отдельный пароль Дневник.ру. ', r.passwordLogin ])
+			]),
+			E('div', { 'class': 'dn-btns' }, [ r.logout, r.restore ])
+		]);
+	},
+
+	render: function(data) {
+		var self = this, st = data[0], text = (data[1] && data[1].text) || 'Журнал пока пуст.', r = this.refs = {};
+		var kv = function(key, node) { return E('div', {}, [ E('p', { 'class': 'dn-k' }, key), node ]); };
+		var val = function(name) { return (r[name] = E('p', { 'class': 'dn-v' }, '—')); };
+
+		r.pill = E('span', { 'class': 'dn-pill' }, '…');
+		r.link = E('a', { href: '#', target: '_blank', rel: 'noopener' }, '');
+		r.link2 = E('a', { href: '#', target: '_blank', rel: 'noopener' }, '');
+		r.note = E('div', { 'class': 'dn-note', style: 'display:none' });
+		r.savenote = E('div', { 'class': 'dn-note', style: 'display:none' });
+		r.refresh = E('button', { 'class': 'cbi-button cbi-button-action', click: function() { return self.doRefresh(); } }, 'Обновить сейчас');
+		r.open = E('a', { 'class': 'cbi-button cbi-button-action', href: st.url, target: '_blank', rel: 'noopener' }, 'Открыть дневник');
 		r.fpill = E('span', { 'class': 'dn-pill' }, '…');
 		r.fstate = E('p', { 'class': 'dn-v' }, '');
 		r.fnote = E('div', { 'class': 'dn-note', style: 'display:none' });
@@ -698,23 +729,10 @@ return view.extend({
 					kv('Версия программы', val('version')), kv('Ученик', val('student')), kv('Вход в Дневник.ру', val('login')),
 					kv('Последнее обновление', val('updated')), kv('Следующее обновление', val('next')), kv('Адрес страницы', linkBox)
 				]),
-				E('div', { 'class': 'dn-btns' }, [ r.open, r.refresh, r.check, r.updbtn, r.logout, r.restore ]),
-				r.note, r.updnote, r.news, r.progress
+				E('div', { 'class': 'dn-btns' }, [ r.open, r.refresh ]),
+				r.note
 			]),
-			E('section', { 'class': 'dn-card' }, [
-				E('h3', { 'class': 'dn-title' }, 'Вход в Дневник.ру'),
-				E('div', { 'class': 'dn-btns' }, [ loginMac, loginStart ]),
-				r.loginHelp,
-				E('details', { 'class': 'dn-hint' }, [
-					E('summary', {}, 'Логин и пароль Дневник.ру'),
-					E('p', {}, [ 'Для профилей, у которых работает отдельный пароль Дневник.ру. ', r.passwordLogin ])
-				])
-			]),
-			E('div', { 'class': 'dn-card' }, [
-				E('p', { 'class': 'dn-title' }, 'Версии из GitHub Releases'),
-				E('p', { 'class': 'dn-hint' }, 'Выберите совместимую версию для обновления или отката. Данные и настройки сохранятся.'),
-				r.releaseLoad, r.releasePicker, r.releaseNote
-			]),
+			E('div', { 'class': 'dn-tools' }, [ this.versionCard(), this.loginCard(st) ]),
 			E('div', { 'class': 'dn-card' }, [
 				E('div', { 'class': 'dn-head' }, [ E('p', { 'class': 'dn-title' }, 'Пароль семьи'), r.fpill ]),
 				r.fstate,

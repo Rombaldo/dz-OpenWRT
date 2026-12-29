@@ -1,5 +1,27 @@
 // ---------- помощники ----------
-function schoolDays() { return data.days.filter((d) => d.lessons.some((l) => !l.canceled)); }
+function schoolDays() { return (data?.days || []).filter((d) => d.lessons.some((l) => !l.canceled)); }
+function scheduleToday(now = new Date()) {
+  const today = iso(now);
+  if (settings.schoolShift === "calendar") return today;
+  const cutoff = settings.schoolShift === "first" ? 13 : 18;
+  const dates = schoolDays().map((day) => day.date).sort();
+  return dates.find((date) => now.getHours() < cutoff ? date >= today : date > today) || today;
+}
+
+let renderedScheduleDay;
+function scheduleDayKey() {
+  const now = new Date();
+  return `${iso(now)}|${scheduleToday(now)}`;
+}
+function refreshScheduleDay() {
+  if (!$(".important-days, .schedule-feed")) return;
+  if (renderedScheduleDay !== scheduleDayKey()) render();
+}
+
+function resetSchedulePosition() {
+  importantDate = importantHomeDate = undefined;
+  savedDiaryPosition = null;
+}
 function focusDate() {
   const today = todayIso(), days = schoolDays();
   if (days.some((d) => d.date === today)) return today;   // сегодняшний день всегда виден, если сегодня есть уроки
@@ -87,8 +109,9 @@ function classRosterScreen(screen) {
       `<div class="set-card" role="status">${notice}</div>`), theme: "profile-sub" };
 }
 
-function dayScheduleCard(day, today, mins, done, daybook = false) {
-  const { date } = day, isToday = date === today;
+function dayScheduleCard(day, now, target, done, daybook = false) {
+  const { date } = day, isToday = date === target, isCalendarToday = date === iso(now);
+  const mins = now.getHours() * 60 + now.getMinutes();
   const keyOf = (lesson) => `${date}|${lesson.subject}|${lesson.n}`;
   const homework = day.lessons.filter(hasHw), total = homework.length;
   const completed = homework.filter((lesson) => done[keyOf(lesson)]).length;
@@ -98,7 +121,7 @@ function dayScheduleCard(day, today, mins, done, daybook = false) {
       ${total ? `<progress value="${completed}" max="${total}" aria-label="Выполнено домашних заданий"></progress>` : ""}</div>`;
   return `<div class="schedule-lessons">${summary}${day.lessons.map((l, li) => {
     if (daybook && planHomeworkOnly && !hasHw(l)) return "";
-    const on = isToday && !l.canceled && mins >= hhmm(l.start) && mins < hhmm(l.end);
+    const on = isCalendarToday && !l.canceled && mins >= hhmm(l.start) && mins < hhmm(l.end);
     const key = keyOf(l), isDone = !!done[key], teacher = teacherShort(l.subject);
     const marks = l.marks.map((m, mi) => tapMark(date, li, mi, m, l.subject)).join("");
     return `<article class="lesson ${l.canceled ? "off" : ""} ${on ? "now" : ""}" data-lesson-card="${esc(`${date}|${li}`)}">
@@ -175,6 +198,7 @@ function pagerHtml(dates, date, target) {
     <button data-nav="1" ${i === dates.length - 1 ? "disabled" : ""} aria-label="Позже">›</button></div>`;
 }
 function goToday() {                                   // нажали на дату: возвращаемся к сегодняшнему (или ближайшему учебному) дню
+  refreshScheduleDay();
   if (tab === "plan") scrollScheduleToToday(true);
   else if (tab === "hw") scrollImportantDay($(".important-day[data-important-home]"));
   else if (settings.hwMode === "pages") {
@@ -204,7 +228,7 @@ function viewHw() {
   return [recentStrip() + out, ""];
 }
 
-let importantDate;
+let importantDate, importantHomeDate;
 function viewImportant() {
   const showRating = settings.showRating && settings.showImportantRating;
   const rating = showRating ? ratingData() : null;
@@ -229,13 +253,14 @@ function viewImportant() {
   ].filter(([entry]) => entry?.date).map(([entry, label]) =>
     `<span><b>${label} ${entry.place}</b>${savedPlaceDate(entry)}</span>`).join("")}</span>` : "";
   const ratingNote = showRating ? ratingCheckNote() : "";
-  const today = todayIso();
+  const today = scheduleToday();
   const days = data.days.filter((day) => day.lessons.length).sort((a, b) => a.date.localeCompare(b.date));
   const home = days.find((day) => day.date >= today) ?? days.at(-1);
-  if (!days.some((day) => day.date === importantDate)) importantDate = home?.date;
+  if (importantDate === importantHomeDate || !days.some((day) => day.date === importantDate)) importantDate = home?.date;
+  importantHomeDate = home?.date;
   const done = homeworkMarks(), recent = recentStrip();
   const cards = days.map((day) => `<section class="important-day" data-art="${dayIllustration(day, done)}" data-important-date="${esc(day.date)}"${day === home ? " data-important-home" : ""}>
-    <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date) ? ` <span class="rel">${esc(rel(day.date))}</span>` : ""}</h3>
+    <h3 class="schedule-date"><time datetime="${esc(day.date)}">${esc(compactDate.format(parse(day.date)))}</time>${rel(day.date, today) ? ` <span class="rel">${esc(rel(day.date, today))}</span>` : ""}</h3>
     </section>`).join("");
   const hero = ratingRows || savedSummary || ratingNote ? `<section class="important-hero" aria-label="Важное">
     <button type="button" class="important-rating" data-open-rating aria-label="Ваш рейтинг">${ratingRows}${savedSummary}${ratingNote}</button></section>` : "";
@@ -263,7 +288,7 @@ function bindImportantDays() {
   if (!list) return;
   const days = [...list.children];
   const byDate = new Map(data.days.map((day) => [day.date, day]));
-  const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes(), done = homeworkMarks();
+  const now = new Date(), today = scheduleToday(now), done = homeworkMarks();
   const head = list.previousElementSibling;
   const todayButton = head.querySelector(".important-today");
   const previous = head.querySelector('[data-important-step="-1"]');
@@ -277,7 +302,7 @@ function bindImportantDays() {
     previous.disabled = index === 0;
     next.disabled = index === days.length - 1;
     for (const card of days.slice(Math.max(0, index - 1), index + 2)) {
-      if (!card.querySelector(".schedule-lessons")) card.insertAdjacentHTML("beforeend", dayScheduleCard(byDate.get(card.dataset.importantDate), today, mins, done));
+      if (!card.querySelector(".schedule-lessons")) card.insertAdjacentHTML("beforeend", dayScheduleCard(byDate.get(card.dataset.importantDate), now, today, done));
     }
   };
   const index = days.findIndex((day) => day.dataset.importantDate === importantDate);
@@ -303,19 +328,11 @@ function viewProfile() {
       <a class="profile-add" href="${officialProfile}" aria-label="Изменить фото профиля"></a>
     </div>
     <h2>${esc(person)}</h2>
-    <p class="profile-plan">Базовая версия</p>
-    <button class="profile-pro" type="button" data-profile-section="pro">Получить доступ к ПРО-подписке</button>
     </section>
     <div class="profile-body"><div class="profile-group">
       ${profileRow("notifications", "bell", "Уведомления")}
       ${profileRow("accounts", "person", "Связанные аккаунты")}
       <button type="button" class="profile-row" data-profile-settings><i class="profile-icon theme" aria-hidden="true"></i><span>Настройки и темная тема</span></button>
-      ${profileRow("qr", "qr", "QR-код для входа")}
-    </div><div class="profile-group">
-      ${profileRow("support", "help", "Поддержка")}
-      <a class="profile-row" href="https://support.dnevnik.ru/30" target="_blank" rel="noopener noreferrer"><i class="profile-icon policy" aria-hidden="true"></i><span>Политика конфиденциальности</span></a>
-    </div><div class="profile-group">
-      ${profileRow("restore", "restore", "Восстановить подписку")}
       ${canLogout ? '<button type="button" class="profile-row" data-change-login><i class="profile-icon exit" aria-hidden="true"></i><span>Выйти из аккаунта</span></button>' : ""}
     </div></div>`, ""];
 }
@@ -334,18 +351,5 @@ function profileScreen(screen) {
       return page("Связанные аккаунты", `<div class="set-card"><h2>Все аккаунты</h2>
         <div class="setrow">${studentAvatar("important-initial")}<div class="lbl"><small>Основной аккаунт</small>${esc(person)}</div></div>
         <p class="hint">Связанные аккаунты управляются в официальном приложении.</p>${openApp}</div>`);
-    case "support":
-      return page("Поддержка", `<div class="set-card"><label for="support-topic">ТЕМА ОБРАЩЕНИЯ</label>
-        <select id="support-topic" class="pw profile-topics"><option value="">Выберите тему</option>
-          ${["Восстановление доступа", "Дети", "Общее", "Подписка", "Проблемы с ДЗ", "Рейтинг", "Уведомления"].map((topic) => `<option>${topic}</option>`).join("")}</select>
-        <a class="setbtn main" data-profile-support-mail href="mailto:team@company.dnevnik.ru">Написать в поддержку</a>
-        <a class="setbtn" href="https://support.dnevnik.ru/" target="_blank" rel="noopener noreferrer">Открыть поддержку Дневник.ру</a></div>`);
-    case "qr":
-      return page("QR-код для входа", `<div class="set-card"><p>Получите QR-код для входа в официальном приложении Дневник.ру.</p>${openApp}</div>`);
-    case "restore":
-      return page("Восстановить подписку", `<div class="set-card"><p>Откройте официальный Дневник.ру и выберите «Восстановить подписку» в профиле.</p>${openApp}</div>`);
-    case "pro":
-      return page("ПРО-подписка", `<div class="set-card profile-pay-info"><h2>ПРО-подписка</h2>
-        <p>Оформить и проверить подписку можно в официальном Дневник.ру.</p>${openApp}</div>`);
   }
 }

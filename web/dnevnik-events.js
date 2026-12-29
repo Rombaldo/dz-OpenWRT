@@ -110,12 +110,6 @@ document.addEventListener("click", (e) => {
     closeSettings();
     return;
   }
-  const supportMail = e.target.closest("[data-profile-support-mail]");
-  if (supportMail) {
-    const topic = $("#support-topic")?.value;
-    supportMail.href = "mailto:team@company.dnevnik.ru" + (topic ? `?subject=${encodeURIComponent(topic)}` : "");
-    return;
-  }
   const profileSection = e.target.closest("[data-profile-section]");
   if (profileSection) {
     const kind = profileSection.dataset.profileSection;
@@ -156,6 +150,7 @@ document.addEventListener("click", (e) => {
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
   }
   if (e.target.closest("[data-reset-settings]")) {
+    if (settings.schoolShift !== DEFAULTS.schoolShift) resetSchedulePosition();
     settings = { ...DEFAULTS }; store.set("settings", settings); applySettings(); showPast = settings.showPast; askClearDone = false;
     const y = window.scrollY; render(); window.scrollTo(0, y); return;
   }
@@ -269,7 +264,15 @@ $("#refresh").addEventListener("click", async () => {
   setTimeout(async () => { await load(); b.disabled = false; $("#ricon").className = ""; }, 15000);
 });
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !window.__DATA__ && !locked) load(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  refreshScheduleDay();
+  if (!window.__DATA__ && !locked) load();
+});
 window.addEventListener("online", syncHomework);
-if (!window.__DATA__) setInterval(() => { if (!document.hidden) void syncHomework(); }, 10000);
+setInterval(() => {
+  if (document.hidden) return;
+  refreshScheduleDay();
+  if (!window.__DATA__) void syncHomework();
+}, 10000);
 load();

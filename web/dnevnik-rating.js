@@ -479,16 +479,28 @@ function workAbbr(w) {
   const t = String(w || "").trim();
   return t ? t.split(/\s+/).map((x) => x[0]).join("").toUpperCase().slice(0, 3) : "ОЦЕНКА";
 }
+function recentPeriodAverage(mark) {
+  const term = (data.years || []).flatMap((year) => year.terms || [])
+    .find(({ start, finish }) => start && finish && start <= mark.date && mark.date <= finish);
+  const average = String(term?.subjects?.find(({ name }) => name === mark.subject)?.average ?? "").trim();
+  return /^[1-5](?:[.,]\d+)?$/.test(average) ? average.replace(".", ",") : "";
+}
+
 function recentStrip() {
   const marks = allMarks().slice(0, 12);
   if (!marks.length) return "";
   return `<div class="recent-heading"><h2 class="strip-h">Последние оценки</h2><div class="recent-controls" hidden>
     <button type="button" data-recent-step="-1" aria-label="Предыдущие оценки">${nativeIcon("prev")}</button>
     <button type="button" data-recent-step="1" aria-label="Следующие оценки">${nativeIcon("next")}</button></div></div>
-    <div class="rstrip" data-mctx="recent">${marks.map((m) => `<div class="rtile2 tap" role="button" tabindex="0" data-mark="${esc(m.key)}" aria-label="Оценка ${esc(m.value)}, ${esc(m.subject)}: подробности">
-    <span class="mark ${cls(m.value.split("/")[0])}">${esc(m.value)}
-      <i class="recent-subject-icon" aria-hidden="true">${originalSubjectIcon(m.subject)}</i></span>
-    <b>${esc(m.subject)}</b><small>${esc(workAbbr(m.work))}, за ${esc(shortDate(m.date))}</small></div>`).join("")}</div>`;
+    <div class="rstrip" data-mctx="recent">${marks.map((m) => {
+    const average = settings.showRecentAverage ? recentPeriodAverage(m) : "";
+    const label = `Оценка ${m.value}, ${m.subject}${average ? `, средний балл ${average}` : ""}: подробности`;
+    return `<div class="rtile2 tap" role="button" tabindex="0" data-mark="${esc(m.key)}" aria-label="${esc(label)}">
+      <span class="mark ${cls(m.value.split("/")[0])}">${esc(m.value)}
+        <i class="recent-subject-icon" aria-hidden="true">${originalSubjectIcon(m.subject)}</i></span>
+      <b>${esc(m.subject)}</b><small>${esc(workAbbr(m.work))}, за ${esc(shortDate(m.date))}</small>
+      ${average ? `<span class="recent-average">Ср. балл ${esc(average)}</span>` : ""}</div>`;
+  }).join("")}</div>`;
 }
 
 let recentResize;

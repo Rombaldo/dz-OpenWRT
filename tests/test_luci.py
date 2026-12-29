@@ -836,6 +836,9 @@ class ViewTests(unittest.TestCase):
             {"tag": "v0.24.0", "compatible": False, "reason": "Несовместима"},
         ]
         page = self.open({"version": "0.29.0"}, answers={"releases": {"ok": True, "current": "0.29.0", "versions": versions}})
+        card = page.get_by_role("region", name="Версии из GitHub Releases")
+        self.assertTrue(card.is_visible())
+        self.assertTrue(card.get_by_role("combobox", name="Версия GitHub").is_disabled())
         page.get_by_role("button", name="Загрузить версии с GitHub").click()
         picker = page.get_by_role("combobox", name="Версия GitHub")
         picker.wait_for()

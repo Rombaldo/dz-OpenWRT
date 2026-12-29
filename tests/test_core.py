@@ -404,6 +404,20 @@ class SyncTests(unittest.TestCase):
         self.assertAlmostEqual(os.stat(self.data / "history.json").st_mtime, old, delta=2)   # данные не менялись - не пишем
         self.assertAlmostEqual(os.stat(self.data / "session.json").st_mtime, old, delta=2)   # вход свежий - не пишем
 
+    def test_changed_marks_refresh_current_period_even_when_study_cache_is_fresh(self):
+        self.run_sync()
+        years = [{"current": True, "format": core.STUDY_FORMAT, "terms": [
+            {"subjects": [{"name": "Математика", "average": "3,33"}]}]}]
+        (self.data / "years.json").write_text(json.dumps(years))
+        (self.data / "student.json").write_text(json.dumps({"avatarUrl": "", "profileName": "Ученик"}))
+        with patch.object(core, "fetch_study_info", return_value=(None, years)) as fetch:
+            self.run_sync()
+            fetch.assert_not_called()
+            with patch.object(FakeSite, "with_marks", True):
+                payload = self.run_sync()
+            fetch.assert_called_once()
+        self.assertEqual(payload["years"][0]["terms"][0]["subjects"][0]["average"], "3,33")
+
     def test_page_files_are_readable_by_web_server_under_strict_umask(self):
         import stat
         old = os.umask(0o077)           # как было на роутере из-за чужого umask

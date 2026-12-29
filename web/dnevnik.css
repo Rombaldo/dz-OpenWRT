@@ -612,6 +612,7 @@
   .rtile2 .mark { width: 52px; height: 46px; font-size: 24px; margin: 0 auto 8px; display: flex; box-shadow: 0 0 0 2px rgba(255,255,255,.35) inset, 0 3px 8px rgba(0,0,0,.18); }
   .rtile2 b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rtile2 small { display: block; font-size: 10.5px; opacity: .8; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .rtile2 .recent-average { display: block; margin: 5px 8px 0; font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .rtile2 .fresh { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #ff5a7a; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
 
   /* ---- экраны поверх страницы: заезжают справа, уезжают вправо ---- */
@@ -1121,9 +1122,6 @@
     background: #dbe8f9; color: #325db3; font-size: 40px; font-weight: 700;
   }
   .profile-hero h2 { display: block; margin: 13px 0 0; font-size: var(--text-profile); line-height: 1.2; }
-  .profile-hero p { margin: 7px 0 0; color: #f0f5ff; font-weight: 700; }
-  .profile-group + .profile-group { margin-top: 20px; }
-  a.profile-row { text-decoration: none; }
   .profile-group { background: var(--original-surface); overflow: hidden; }
   .profile-row {
     display: flex; align-items: center; gap: 16px; width: 100%; min-height: 49px; padding: 0 16px;
@@ -1135,8 +1133,6 @@
   .profile-icon.bell { --profile-icon: url("dnevnik-profile-bell.svg"); }
   .profile-icon.person { --profile-icon: url("dnevnik-profile-person.svg"); }
   .profile-icon.theme { --profile-icon: url("dnevnik-profile-theme.svg"); }
-  .profile-icon.help { --profile-icon: url("dnevnik-profile-help.svg"); }
-  .profile-icon.policy { --profile-icon: url("dnevnik-profile-policy.svg"); }
   .android-settings { background: var(--android-panel); color: var(--original-text); padding-bottom: env(safe-area-inset-bottom); }
   .android-settings .set-card { background: var(--original-surface); border-radius: 16px; box-shadow: none; }
   .android-settings > header, .android-settings nav.tabs { display: none; }
@@ -1263,13 +1259,6 @@
   }
   .profile-add::before { content: ""; width: 19px; height: 19px; background: currentColor;
     mask: url("dnevnik-profile-add.svg") center / contain no-repeat; }
-  .profile-hero .profile-plan { color: #d7e3f6; font-size: 16px; }
-  .profile-pro {
-    width: 100%; min-height: 49px; margin-top: 44px; border: 0; border-radius: 12px;
-    background: linear-gradient(110deg,#007aff,#5398ef); color: #fff; font-size: 18px; font-weight: 700;
-  }
-  .profile-icon.qr { --profile-icon: url("dnevnik-profile-qr.svg"); }
-  .profile-icon.restore { --profile-icon: url("dnevnik-profile-restore.svg"); }
   .profile-icon.exit { --profile-icon: url("dnevnik-profile-exit.svg"); }
   .profile-sub {
     background: var(--android-panel, var(--bg)); color: var(--original-text); padding-inline: 16px;
@@ -1280,9 +1269,7 @@
   .profile-sub .set-card { background: var(--original-surface); color: var(--original-text); }
   .profile-sub .set-card > :first-child { margin-top: 0; }
   .profile-sub .profile-notifications .set-card > h2:first-child { display: none; }
-  .profile-sub .profile-topics { width: 100%; min-height: 48px; }
   .profile-sub .setbtn[href] { display: flex; align-items: center; justify-content: center; text-decoration: none; }
-  .profile-sub .profile-pay-info { background: linear-gradient(#0a53bc,#070a49); color: white; }
   .native-lock { --native-icon: url("dnevnik-native-rating-lock.svg"); }
   .important-rank-row .native-lock { font-size: 15px; }
   .av, .pav, .important-rank-avatar { overflow: hidden; }

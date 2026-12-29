@@ -85,6 +85,11 @@ def norm_day(d):
     return {"date": day.isoformat(), "weekday": WEEKDAYS[day.weekday()], "lessons": lessons}
 
 
+def diary_day_marks(day):
+    return [(lesson.get("lessonId"), lesson.get("subject"), lesson["marks"])
+            for lesson in day.get("lessons", []) if lesson.get("marks")]
+
+
 # ---------------------------------------------------------------- cookie входа
 def keep_cookie(c, also=None):
     """Нужны только cookie самого Дневника.ру. Всё остальное, что браузер насобирал при входе
@@ -1310,7 +1315,10 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
             pass
         return jar
 
+    marks_changed = False
+
     def fetch(jar, ids):
+        nonlocal marks_changed
         client = Client(jar, base=base)
         if not ids:
             ids = discover_ids(client, today)
@@ -1320,6 +1328,8 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
         cur = first - timedelta(days=first.weekday())
         while cur <= today + timedelta(days=21):
             for d in client.diary(ids, cur, cur + timedelta(days=7)):
+                if not marks_changed:
+                    marks_changed = diary_day_marks(d) != diary_day_marks(history.get(d["date"], {}))
                 history[d["date"]] = d
             cur += timedelta(days=7)
 
@@ -1344,12 +1354,12 @@ def sync(data_dir, out_path, base=BASE, today=None, session_save_hours=0, config
     history_changed = hashlib.sha256(json.dumps(history, sort_keys=True).encode()).hexdigest() != before
     if history_changed:
         write_private(history_path, json.dumps(history, ensure_ascii=False))     # пишем, только если что-то изменилось
-    # ученик, школа и итоговые оценки по годам: не чаще раза в 3 часа; сбой не мешает дневнику
+    # Ученик, школа и оценки за период обновляются раз в 3 часа и при изменении оценок в расписании.
     info_age_h = (time.time() - years_path.stat().st_mtime) / 3600 if years_path.exists() and student else 1e9
     stale_format = any(y.get("format") != STUDY_FORMAT for y in (years or []))     # данные сохранены старой версией программы
     missing_profile = student and (not {"avatarUrl", "profileName"}.issubset(student) or
                                    (student.get("class") and not student.get("classGroupId")))
-    if info_age_h >= INFO_EVERY_HOURS or stale_format or missing_profile:
+    if marks_changed or info_age_h >= INFO_EVERY_HOURS or stale_format or missing_profile:
         try:
             ids = read_json(ids_path, None)
             new_student, new_years = fetch_study_info(Client(jar, base=base), ids, years)

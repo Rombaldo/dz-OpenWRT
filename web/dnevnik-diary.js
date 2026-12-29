@@ -334,7 +334,7 @@ function viewPlan() {
   const hasTeachers = Object.values(data?.teachers || {}).some((t) => t.length);
   if (hasTeachers && planView === "teachers") return [`<div class="settings"><button class="back" type="button" data-pview="days">‹ Дневник</button><h1>Учителя</h1>${viewTeachers()}</div>`, ""];
   const days = [...(data?.days || [])].sort((a, b) => a.date.localeCompare(b.date));
-  const now = new Date(), today = iso(now), mins = now.getHours() * 60 + now.getMinutes();
+  const now = new Date(), today = scheduleToday(now);
   // Сайт иногда пропускает выходные целиком. В ленте APK у них есть отдельные карточки.
   if (days.length > 1) {
     const byDate = new Set(days.map((day) => day.date));
@@ -357,7 +357,7 @@ function viewPlan() {
     const week = first.getDay() === 1 ? ` data-week="Неделя ${esc(weekDate.format(first))}-${esc(weekDate.format(last))}"` : "";
     return `<section class="schedule-day" data-art="${dayIllustration(day, done)}" data-date="${date}" aria-labelledby="${heading}"${week}${day === focus ? ' id="schedule-focus"' : ""}>
       <h2 class="schedule-date" id="${heading}"><time datetime="${date}">${esc(compactDate.format(first))}</time>${day.date === today ? ' <span class="rel">Сегодня</span>' : ""}</h2>
-      ${dayScheduleCard(day, today, mins, done, true)}
+      ${dayScheduleCard(day, now, today, done, true)}
     </section>`;
   }).join("");
   const placeholder = data?.status?.error ? `<div class="daybook-state" role="status"><strong>Ошибка загрузки</strong><p>Данные о расписании не загрузились</p>
@@ -376,7 +376,7 @@ function diaryPosition(feed) {
   const scroll = feed.scrollTop;
   const days = [...feed.querySelectorAll(".schedule-day")];
   const day = [...days].reverse().find((entry) => entry.offsetTop <= scroll + 1) || days[0];
-  return day ? { date: day.dataset.date, offset: scroll - day.offsetTop } : null;
+  return day ? { date: day.dataset.date, offset: scroll - day.offsetTop, atFocus: day.id === "schedule-focus" && scroll - day.offsetTop < 24 } : null;
 }
 
 function updateScheduleToday(feed) {

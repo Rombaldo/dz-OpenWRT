@@ -70,7 +70,7 @@ class UiSmokeTests(unittest.TestCase):
         self.check_tabs(1280, 800)
 
     def test_profile_settings_back_restores_scroll_and_hides_tabs(self):
-        page, errors = self.open(384, 480, legacy_homework=False)
+        page, errors = self.open(384, 360, legacy_homework=False)
         page.locator('[data-tab="profile"]').click()
         page.locator("[data-profile-settings]").evaluate(
             "el => el.addEventListener('click', () => window.testProfileScroll = window.scrollY, { once: true })"
@@ -104,6 +104,87 @@ class UiSmokeTests(unittest.TestCase):
         self.assertEqual(page.locator('[data-grade-picker="period"]').inner_text(), "1 триместр")
         page.close()
         self.assertEqual(errors, [])
+
+    def test_recent_average_is_optional_and_uses_the_lesson_period(self):
+        from dev.sample import make_sample
+
+        payload = make_sample()
+        day = payload["days"][0]
+        lesson = day["lessons"][0]
+        payload["days"] = [
+            {**day, "date": day_date, "lessons": [{**lesson, "subject": subject, "marks": [{"value": "3"}]}]}
+            for day_date, subject in [("2026-10-12", "История"), ("2026-12-14", "История"), ("2026-12-15", "Музыка")]
+        ]
+        payload["years"] = [{"current": True, "terms": [
+            {"start": "2026-09-01", "finish": "2026-11-30", "subjects": [{"name": "История", "average": "4,50"}]},
+            {"start": "2026-12-01", "finish": "2027-02-28", "subjects": [{"name": "История", "average": "3.33"}]},
+        ]}]
+        page, errors = self.mocked(payload)
+        page.click('nav.tabs [data-tab="hw"]')
+        cards = page.locator(".important-marks .rtile2")
+        self.assertEqual(cards.count(), 3)
+        self.assertEqual(cards.locator(".recent-average").count(), 0)
+        page.click('nav.tabs [data-tab="profile"]')
+        page.click("[data-profile-settings]")
+        toggle = page.get_by_role("switch", name="Показывать средний балл в карточках")
+        self.assertEqual(toggle.get_attribute("aria-checked"), "false")
+        toggle.click()
+        page.click("[data-settings-close]")
+        page.click('nav.tabs [data-tab="hw"]')
+        self.assertEqual(cards.locator(".recent-average").all_inner_texts(), ["Ср. балл 3,33", "Ср. балл 4,50"])
+        self.assertEqual(cards.filter(has_text="Музыка").locator(".recent-average").count(), 0)
+        self.assertEqual(errors, [])
+        page.close()
+
+    def test_school_shift_updates_both_schedule_targets_and_skips_canceled_days(self):
+        from dev.sample import make_sample
+
+        payload = make_sample()
+        day = payload["days"][0]
+        lesson = day["lessons"][0]
+        payload["days"] = [{**day, "date": f"2026-11-0{n}", "lessons": [{**lesson, "canceled": n == 4}]}
+                           for n in range(2, 7)]
+        page, errors = self.mocked(payload)
+        page.emulate_media(reduced_motion="reduce")
+        page.set_default_timeout(5000)
+
+        def clock(day, hour, minute):
+            page.clock.set_fixed_time(datetime(2026, 11, day, hour, minute))
+            page.evaluate("refreshScheduleDay()")
+
+        def focus(tab, day):
+            page.click(f'nav.tabs [data-tab="{tab}"]')
+            selector = ".important-day[data-important-home]" if tab == "hw" else "#schedule-focus"
+            target = page.locator(selector)
+            self.assertEqual(target.locator("time").get_attribute("datetime"), day)
+            self.assertEqual(target.locator(".rel").inner_text(), "Сегодня")
+
+        def choose_shift(mode):
+            page.click('nav.tabs [data-tab="profile"]')
+            page.click("[data-profile-settings]")
+            self.setting(page, "schoolShift", mode)
+            page.click("[data-settings-close]")
+
+        clock(2, 19, 0)
+        focus("hw", "2026-11-02")
+        focus("plan", "2026-11-02")
+        clock(2, 12, 59)
+        choose_shift("first")
+        focus("hw", "2026-11-02")
+        clock(2, 13, 0)
+        page.wait_for_function("importantDate === '2026-11-03'")
+        page.click('[data-important-step="-1"]')
+        page.get_by_role("button", name="К сегодняшнему дню").click()
+        page.wait_for_function("importantDate === '2026-11-03'")
+        focus("plan", "2026-11-03")
+        clock(3, 17, 59)
+        choose_shift("second")
+        focus("plan", "2026-11-03")
+        clock(3, 18, 0)
+        focus("hw", "2026-11-05")
+        focus("plan", "2026-11-05")
+        self.assertEqual(errors, [])
+        page.close()
 
     def test_grade_period_controls_keep_subjects_and_details_in_the_selected_term(self):
         from dev.sample import make_sample
